@@ -1,0 +1,19 @@
+name: Bug report
+description: Something broke or sounds wrong
+labels: [bug]
+body:
+  - type: input
+    id: device
+    attributes: { label: Device and OS, placeholder: "iPhone 13, iOS 26.5" }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes: { label: Where were you running it?, options: [Safari tab, Home Screen app, Desktop browser, Android Chrome, Other] }
+    validations: { required: true }
+  - type: input
+    id: audio
+    attributes: { label: Headphones / interface, placeholder: "wired EarPods, Volt 2, Bluetooth…" }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What you did, what you expected, what happened instead." }
+    validations: { required: true }

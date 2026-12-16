@@ -1,13 +1,47 @@
 # Porta-4
 
-A phone-first 4-track cassette sketchpad that runs in the browser. One self-contained `index.html`, with no dependencies and no server.
+*Working name. A new name is coming before launch.*
 
-- 4 tracks with punch-in/out recording, undo, varispeed (±12%), ping-pong bounce, echo and plate sends, click with count-in
-- Tape model voiced to published TASCAM Portastudio 424 specs: 40 Hz–16 kHz ±3 dB at 3¾ ips (10 kHz at 1⅞), 0.05% wow & flutter, hiss about 55 dB below 0 VU without dbx and about 90 dB with dbx (which breathes), under 1% THD at 0 VU
+A free 4-track cassette sketchpad that runs in your phone's browser. You record, overdub, bounce, and get your ideas down before they're gone. It's one self-contained web page with no account, no server and no tracking. Your recordings never leave your device.
+
+**Use it:** https://sugarbear84.github.io/porta4/ — on iPhone, open it in Safari, then Share › Add to Home Screen.
+
+## What it does
+- 4 tracks with punch-in/out recording, undo, ping-pong bouncing (each bounce is one more tape generation), echo and plate sends, click with count-in
+- Varispeed ±12%: record slow, play back up to pitch
+- A tape model voiced to published specs of classic cassette 4-track recorders:
+  - 40 Hz–16 kHz ±3 dB at 3¾ ips (10 kHz at 1⅞)
+  - 0.05% wow & flutter
+  - Hiss about 55 dB below 0 VU without noise reduction, about 90 dB with dbx-style companding (which breathes, as the real thing did)
+  - Under 1% THD at 0 VU
 - Round-trip latency measurement so overdubs line up
-- 24-bit WAV export of the mix or stems
-- Recordings stay in the browser's own storage on the device
+- 24-bit WAV export of the mix or of each track
+- Works offline once installed
 
-The microphone only works over HTTPS (or on localhost). On iPhone, open the GitHub Pages URL in Safari, then use Share › Add to Home Screen.
+## Tips
+- Use wired headphones (or a USB interface) to overdub. Bluetooth adds too much delay, and the delay drifts.
+- Run **Deck › Measure latency** once before your first overdub.
+- Safari and the Home Screen app keep separate storage. Record in one place, and export anything you want to keep.
 
-Local test: `python3 -m http.server 8000`, then open http://localhost:8000
+## Run it locally
+```
+python3 -m http.server 8000 --directory app
+```
+Open http://localhost:8000 (the mic works on localhost without HTTPS).
+
+## Tests
+```
+npm install
+npx playwright install chromium
+npm test
+```
+The tests render audio through the tape chain in headless Chromium and check it against the specs above. They also exercise recording (fake mic), bouncing and export. CI runs them on every push, and the site deploys only when they pass.
+
+## Project
+- [ROADMAP.md](ROADMAP.md): sprints to launch
+- [PRIVACY.md](PRIVACY.md): what the app does (and doesn't do) with your data
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report bugs and send changes
+
+Not affiliated with or endorsed by TEAC or TASCAM. Product names are mentioned only to describe the specs the sound is modeled on.
+
+MIT licensed. See [LICENSE](LICENSE).

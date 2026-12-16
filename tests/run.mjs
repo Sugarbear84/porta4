@@ -1,0 +1,100 @@
+// Headless test suite: serves app/, then checks the tape model against its specs and exercises the main flows.
+// Run: npm test   (set CHROME_PATH to use an installed Chrome instead of Playwright's Chromium)
+import { chromium } from 'playwright';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve('app');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+}).listen(0);
+const URL_ = `http://localhost:${server.address().port}/`;
+
+let failed = 0;
+const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); if (!ok) failed++; };
+
+// Version must match between the app and the service worker, or updates never reach people.
+const html = fs.readFileSync('app/index.html', 'utf8'), sw = fs.readFileSync('app/sw.js', 'utf8');
+const vApp = html.match(/version:'([^']+)'/)?.[1], vSw = sw.match(/VERSION = '([^']+)'/)?.[1];
+check('APP.version matches sw.js VERSION', vApp && vApp === vSw, `${vApp} / ${vSw}`);
+const man = JSON.parse(fs.readFileSync('app/manifest.webmanifest', 'utf8'));
+check('manifest icons exist', man.icons.every(i => fs.existsSync(path.join(ROOT, i.src))));
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+});
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+await page.goto(URL_);
+await page.waitForFunction(() => window.__p);
+
+const r = await page.evaluate(async () => {
+  const P = window.__p; await P.boot();
+  const SR = P.SR, VU0 = P.VU0, out = {};
+  const sine = (f, amp, sec) => { const n = Math.round(sec * SR), a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = amp * Math.sin(2 * Math.PI * f * i / SR); return a; };
+  const rms = (a, s, e) => { let m = 0; for (let i = s; i < e; i++) m += a[i] * a[i]; return Math.sqrt(m / (e - s)); };
+  const clear = t => { P.tapes()[t].fill(0); P.lens()[t] = 0; };
+  const solo = async (len) => (await P.render({ tracks: [0], mono: true, fx: false, unity: true, len })).getChannelData(0);
+  const resp = async (dbx, speed) => {
+    P.S.dbx = dbx; P.S.speed = speed; P.S.wear = 1; const res = {};
+    for (const f of [40, 70, 1000, 10000, 16000]) {
+      clear(0); P.set(0, sine(f, VU0 * 0.1, 1)); const d = await solo(SR);
+      res[f] = 20 * Math.log10(rms(d, SR * .3 | 0, SR * .9 | 0) / (VU0 * 0.1 / Math.SQRT2));
+    }
+    const ref = res[1000]; for (const k in res) res[k] = +(res[k] - ref).toFixed(2); return res;
+  };
+  out.high = await resp(false, 'high');
+  out.normal = await resp(false, 'normal');
+  out.highDbx = await resp(true, 'high');
+  const gz = (a, f, s, e) => { let re = 0, im = 0; for (let i = s; i < e; i++) { re += a[i] * Math.cos(2 * Math.PI * f * i / SR); im += a[i] * Math.sin(2 * Math.PI * f * i / SR); } return Math.hypot(re, im); };
+  P.S.dbx = true; P.S.speed = 'high'; clear(0); P.set(0, sine(1000, VU0, 1));
+  { const d = await solo(SR), s = SR * .2 | 0, e = s + SR * .5; let h = 0; for (let k = 2; k <= 7; k++) h += gz(d, 1000 * k, s, e) ** 2; out.thd = 100 * Math.sqrt(h) / gz(d, 1000, s, e); }
+  const hiss = async dbx => { P.S.dbx = dbx; clear(0); P.set(0, new Float32Array(SR * 2)); const d = await solo(SR * 2); return 20 * Math.log10(rms(d, SR * .5 | 0, SR * 1.9 | 0) / (VU0 / Math.SQRT2)); };
+  out.hissOff = await hiss(false); out.hissOn = await hiss(true);
+  [0, 1, 2, 3].forEach(clear); P.set(0, sine(220, VU0 * .5, 1.5)); P.set(1, sine(330, VU0 * .5, 1));
+  await P.bounce([0, 1], 3, true, true); out.bounce = [...P.lens()].map(n => +(n / SR).toFixed(2));
+  out.wav = P.wav(await P.render({ tracks: [0, 1, 2, 3], mono: false, fx: true, len: P.lens()[3], tail: 1 })).size;
+  await P.armT(2); await P.play(true); await new Promise(r => setTimeout(r, 2000)); P.stop(); await new Promise(r => setTimeout(r, 1200));
+  out.recSec = P.lens()[2] / SR; out.recRms = rms(P.tapes()[2], 0, Math.max(1, P.lens()[2]));
+  return out;
+});
+
+const within = (v, lo, hi) => v >= lo && v <= hi;
+check('3¾ ips: 40 Hz within ±3 dB', within(r.high[40], -3, 3), r.high[40] + ' dB');
+check('3¾ ips: 16 kHz within ±3 dB', within(r.high[16000], -3, 3), r.high[16000] + ' dB');
+check('3¾ ips: head bump present but modest', within(r.high[70], 0.5, 3), r.high[70] + ' dB @ 70 Hz');
+check('1⅞ ips: 10 kHz within ±3 dB', within(r.normal[10000], -3, 3), r.normal[10000] + ' dB');
+check('dbx doubles the head bump', r.highDbx[70] > r.high[70] + 1, `${r.highDbx[70]} vs ${r.high[70]} dB`);
+check('THD under 1% at 0 VU', r.thd < 1 && r.thd > 0.2, r.thd.toFixed(2) + '%');
+check('hiss without dbx about −55 dB re 0 VU', within(r.hissOff, -60, -52), r.hissOff.toFixed(1) + ' dB');
+check('hiss with dbx about −90 dB re 0 VU', within(r.hissOn, -96, -86), r.hissOn.toFixed(1) + ' dB');
+check('bounce lands on track 4 and erases sources', r.bounce[3] > 1.4 && r.bounce[0] === 0 && r.bounce[1] === 0, JSON.stringify(r.bounce));
+check('WAV export produces a file', r.wav > 44, r.wav + ' bytes');
+check('recording from the mic prints a take', r.recSec > 1 && r.recRms > 0.0005, `${r.recSec.toFixed(2)} s, rms ${r.recRms.toFixed(4)}`);
+
+// UI: finishes switch, legacy saved values migrate, faders respond
+const ui = await page.evaluate(() => {
+  const P = window.__p; P.setModel('144'); const legacy = document.documentElement.dataset.model;
+  P.setModel('blue'); const blue = document.documentElement.dataset.model;
+  return { legacy, blue, title: document.title, keys: document.querySelectorAll('.key').length, strips: document.querySelectorAll('.ch').length };
+});
+check('legacy finish value migrates (144 → black)', ui.legacy === 'black', ui.legacy);
+check('finish switches', ui.blue === 'blue');
+check('six transport keys, four strips', ui.keys === 6 && ui.strips === 4, `${ui.keys} keys, ${ui.strips} strips`);
+const swOk = await page.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
+check('service worker installs', swOk);
+check('no page errors', errors.length === 0, errors.join(' | '));
+
+await browser.close(); server.close();
+console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
+process.exit(failed ? 1 : 0);
