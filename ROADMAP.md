@@ -35,7 +35,7 @@ A free, open-source (MIT) web app that people save to their phone. The sprints a
 
 ## Sprint 4 — Launch
 - [x] Name: **Headbump** (HB-4 · 4-Track Cassette); quick web and App Store check clear
-- [ ] USPTO trademark search before launch
+- [x] USPTO knockout search (Dec 17, 2026): no live or dead HEADBUMP or HEAD BUMP marks. Nearest: BUMP marks in class 9, incl. a pending music-app filing (serial 50127720). Not a clearance opinion.
 - [x] Rename (APP constant, manifest, README) in v0.3.1
 - [ ] Custom domain on GitHub Pages, then rename the repo
 - [x] Landing page at /get/ (v0.3.2): what it is, install steps per device with a QR code for computers, how to use, the sound specs, FAQ, bug/idea links; share-preview image on both addresses
