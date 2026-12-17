@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Porta-4</title>
+<title>Headbump</title>
 <meta name="description" content="A free 4-track cassette sketchpad for your phone. Record, overdub, bounce. Works offline; your recordings stay on your device.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Porta-4">
+<meta name="apple-mobile-web-app-title" content="Headbump">
 <meta name="theme-color" content="#2a1d15">
 <style>
 /* three finishes: black, brown, blue */
@@ -59,7 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .upd{margin:6px 4px 0;min-height:40px;width:calc(100% - 8px);border-radius:6px;border:1px solid #000;background:var(--acc);color:#1a0f05;font-weight:700;font-size:13px}
 </style>
 <header class="top">
-  <div class="brand"><span class="logo" id="logo">PORTA-4</span><span class="sk">4-TRACK CASSETTE</span><button class="help" id="helpb" aria-label="How it works">?</button></div>
+  <div class="brand"><span class="logo" id="logo">HEADBUMP</span><span class="sk">HB-4 · 4-TRACK CASSETTE</span><button class="help" id="helpb" aria-label="How it works">?</button></div>
   <div class="bak" id="bak" hidden><button id="bakgo"></button><button id="bakx" aria-label="Dismiss">✕</button></div>
   <div class="vus" id="vus"></div>
   <div class="deck"><div class="ctr" id="ctr" aria-label="Tape counter"></div><svg class="cass" id="cass" viewBox="0 0 160 70" aria-hidden="true"></svg></div>
@@ -133,7 +133,7 @@ a.dl{color:var(--acc)}
 
 <script>
 {
-const APP={name:'Porta-4',version:'0.3.0'};
+const APP={name:'Headbump',model:'HB-4',version:'0.3.1'};
 /* ---------- tape model, voiced to published TASCAM Portastudio specs ----------
  424 MKII/MKIII recorder: 40 Hz–16 kHz ±3 dB at 9.5 cm/s (3¾ ips); 40 Hz–10 kHz at 4.8 cm/s.
  Wow & flutter 0.05% WRMS (9.5) / 0.06% (4.8). S/N 55 dB / 54 dB unweighted without dbx, ~90 dB with.
@@ -174,7 +174,7 @@ let tapes=[0,1,2,3].map(()=>new Float32Array(0)),lens=[0,0,0,0],bufCache=[null,n
 let pos=0,playing=false,T=null,srcs=[],armed=-1,recState=null,cap=null,undoStack=[],wake=null,clickTimer=null,nextBeat=0,vu=[0,0,0,0];
 
 /* ---------- storage ---------- */
-let dbP=null;const idb=()=>dbP||(dbP=new Promise((res,rej)=>{const r=indexedDB.open('porta4',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+let dbP=null;const idb=()=>dbP||(dbP=new Promise((res,rej)=>{const r=indexedDB.open('porta4',1)/* storage name kept from the working name so saved tapes survive the rename */;r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 async function put(k,v){try{const d=await idb();await new Promise((res,rej)=>{const tx=d.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}}
 async function get(k){try{const d=await idb();return await new Promise((res,rej)=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){return undefined}}
 async function getPre(pre){try{const d=await idb();return await new Promise((res,rej)=>{const out=[],r=d.transaction('kv').objectStore('kv').openCursor(IDBKeyRange.bound(pre,pre+'\uffff'));r.onsuccess=()=>{const c=r.result;if(c){out.push([c.key,c.value]);c.continue()}else res(out)};r.onerror=()=>rej(r.error)})}catch(e){return[]}}
@@ -500,9 +500,9 @@ function openExport(){
    const sh=out.querySelector('#sh');if(sh)sh.onclick=()=>navigator.share({files:lastFiles}).catch(()=>{})};
   const stamp=()=>new Date().toLocaleString('sv').slice(0,16).replace(/[: ]/g,'-');
   r.querySelector('#xm').onclick=async()=>{await ready();if(playing)stop();const n=Math.max(...lens);if(!n){say('Nothing recorded yet.');return}out.textContent='Rendering…';
-   const b=await render({tracks:[0,1,2,3],mono:false,fx:true,len:n,tail:2.5});done([new File([wav(b)],'porta4-mix-'+stamp()+'.wav',{type:'audio/wav'})])};
+   const b=await render({tracks:[0,1,2,3],mono:false,fx:true,len:n,tail:2.5});done([new File([wav(b)],'headbump-mix-'+stamp()+'.wav',{type:'audio/wav'})])};
   r.querySelector('#xs').onclick=async()=>{await ready();if(playing)stop();const ts=[0,1,2,3].filter(t=>lens[t]);if(!ts.length){say('Nothing recorded yet.');return}out.textContent='Rendering…';const n=Math.max(...lens),fs=[];
-   for(const t of ts){const b=await render({tracks:[t],mono:true,fx:false,unity:true,len:n});fs.push(new File([wav(b)],'porta4-'+(t+1)+'-'+S.tr[t].name.replace(/[^\w -]/g,'').trim().replace(/ +/g,'-')+'.wav',{type:'audio/wav'}))}done(fs)}})}
+   for(const t of ts){const b=await render({tracks:[t],mono:true,fx:false,unity:true,len:n});fs.push(new File([wav(b)],'headbump-'+(t+1)+'-'+S.tr[t].name.replace(/[^\w -]/g,'').trim().replace(/ +/g,'-')+'.wav',{type:'audio/wav'}))}done(fs)}})}
 
 /* events */
 $('#mixer').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const t=+b.closest('.ch').dataset.t,a=b.dataset.a;

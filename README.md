@@ -1,6 +1,6 @@
-# Porta-4
+# Headbump
 
-*Working name. A new name is coming before launch.*
+**HB-4 · 4-Track Cassette.** Named after head bump, the low-end lift a tape head adds at low frequencies. This one is modeled and tested.
 
 A free 4-track cassette sketchpad that runs in your phone's browser. You record, overdub, bounce, and get your ideas down before they're gone. It's one self-contained web page with no account, no server and no tracking. Your recordings never leave your device.
 

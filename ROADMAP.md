@@ -9,7 +9,7 @@ A free, open-source (MIT) web app that people save to their phone. The sprints a
 - [x] Safe updates: a new version waits until the person taps "Update ready", never mid-take
 - [x] CI: headless spec tests (frequency response, distortion, hiss, record, bounce, export) on every push and PR
 - [x] Deploy to GitHub Pages only when tests pass
-- [x] Brand-neutral finishes (Black / Brown / Blue); working name set in one constant
+- [x] Brand-neutral finishes (Black / Brown / Blue); name set in one constant
 
 ## Sprint 1 — Don't lose anyone's takes ✅ (v0.3.0)
 - [x] Request persistent storage; show storage status and use in Deck
@@ -34,8 +34,10 @@ A free, open-source (MIT) web app that people save to their phone. The sprints a
 - [ ] Friends-and-family bug bash (5–10 people), then fix list
 
 ## Sprint 4 — Launch
-- [ ] Final name: trademark, app-name and domain check
-- [ ] Rename (APP constant, manifest, README) and custom domain on GitHub Pages
+- [x] Name: **Headbump** (HB-4 · 4-Track Cassette); quick web and App Store check clear
+- [ ] USPTO trademark search before launch
+- [x] Rename (APP constant, manifest, README) in v0.3.1
+- [ ] Custom domain on GitHub Pages, then rename the repo
 - [ ] Landing section: what it is, 20-second demo, install steps; share-preview image
 - [ ] Launch posts: home-recording and songwriting communities, Elektronauts
 - [ ] Optional: pin each release to IPFS as a permanent archive copy

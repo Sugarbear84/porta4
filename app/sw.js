@@ -1,6 +1,6 @@
 // Offline-first service worker. Bump VERSION with every release (it must match APP.version in index.html; CI checks).
-const VERSION = '0.3.0';
-const CACHE = 'porta4-' + VERSION;
+const VERSION = '0.3.1';
+const CACHE = 'headbump-' + VERSION;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -11,7 +11,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k.startsWith('porta4-') && k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => (k.startsWith('headbump-') || k.startsWith('porta4-')) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
