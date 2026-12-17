@@ -159,6 +159,42 @@ const swOk = await page.evaluate(async () => { try { const r = await navigator.s
 check('service worker installs', swOk);
 check('no page errors', errors.length === 0, errors.join(' | '));
 
+// Accessibility: controls announce their state and values
+const ax = await page.evaluate(async () => {
+  const P = window.__p, q = s => document.querySelector(s); document.querySelector('dialog')?.close();
+  const mute = q('.ch[data-t="1"] .mute'); mute.click(); const muted = mute.getAttribute('aria-pressed'); mute.click();
+  await P.armT(2); const armed = q('.ch[data-t="2"] .sel').getAttribute('aria-pressed');
+  return { muted, armed, pan: q('.ch[data-t="0"] .kn[data-k="pan"]').getAttribute('aria-valuetext'), lvl: q('.ch[data-t="0"] .fd').getAttribute('aria-valuetext'),
+    msg: q('#msg').getAttribute('role'), ctr: q('#ctr').getAttribute('aria-label'), vuHidden: q('.vu svg').getAttribute('aria-hidden'), leds: q('#leds').getAttribute('aria-label') };
+});
+check('accessibility: mute and arm report pressed state', ax.muted === 'true' && ax.armed === 'true', `${ax.muted} / ${ax.armed}`);
+check('accessibility: knobs and faders read as words', ax.pan === 'center' && /%$/.test(ax.lvl), `${ax.pan}, ${ax.lvl}`);
+check('accessibility: messages announced, counter and status labeled', ax.msg === 'status' && /^Tape counter \d/.test(ax.ctr) && ax.vuHidden === 'true' && /^Deck: .*Open deck settings$/.test(ax.leds), `${ax.ctr} · ${ax.leds}`);
+
+// Performance: the draw loop sleeps when nothing moves and wakes on any action; undo memory is capped
+const perf = await page.evaluate(async () => {
+  const P = window.__p, wait = ms => new Promise(r => setTimeout(r, ms)); P.stop(); document.querySelector('.ch[data-t="2"] .sel').click(); await wait(200);
+  let frames = 0; const raf = requestAnimationFrame; window.requestAnimationFrame = f => { frames++; return raf(f); };
+  await wait(1500); const idle = frames; frames = 0; await P.play(false); await wait(1000); const busy = frames; P.stop(); window.requestAnimationFrame = raf;
+  return { idle, busy };
+});
+check('idle deck stops redrawing; playback redraws every frame', perf.idle <= 6 && perf.busy >= 20, `${perf.idle} frames idle in 1.5 s, ${perf.busy} playing in 1 s`);
+check('undo memory is capped', /UNDO_MAX=10\*60\*48000/.test(html) && /pushUndo/.test(html) && !/undoStack\.push\(/.test(html.replace('function pushUndo(op){undoStack.push(op)', '')));
+check('Firefox sample-rate mismatch is caught with a message', /can’t record from this input/.test(html));
+
+// Android: install steps, latency warning and the install button
+const and = await browser.newPage({ viewport: { width: 412, height: 900 }, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
+await and.goto(URL_); await and.waitForFunction(() => window.__p); await and.waitForTimeout(300);
+const an = await and.evaluate(async () => {
+  const intro = document.getElementById('dbody').textContent; const ev = new Event('beforeinstallprompt'); let prompted = false;
+  ev.prompt = () => { prompted = true; }; ev.userChoice = Promise.resolve({ outcome: 'accepted' }); dispatchEvent(ev);
+  const btn = document.getElementById('i_in'); const shown = !btn.hidden; btn.click(); await new Promise(r => setTimeout(r, 50));
+  return { chrome: /Chrome, tap ⋮ › Install app/.test(intro), lat: /Android phones add more delay/.test(intro), shown, prompted };
+});
+check('Android: intro gives Chrome install steps and the latency warning', an.chrome && an.lat, JSON.stringify(an));
+check('Android: Install button appears and opens the install prompt', an.shown && an.prompted);
+await and.close();
+
 // Landing page: loads clean, links to the app without moving it, assets and share tags in place
 const lp = await browser.newPage({ viewport: { width: 375, height: 812 } });
 const lpErr = [];

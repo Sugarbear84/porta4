@@ -25,12 +25,12 @@ A free, open-source (MIT) web app that people save to their phone. The sprints a
 - [x] Bluetooth warning when arming, on device changes, and when measured latency is over 120 ms
 - [x] Short first-run intro (install, wired headphones, measure latency, storage) and a help sheet behind the ? button
 - [ ] *Later:* import an audio file onto a track
-- [ ] Android Chrome: latency notice, install prompt
+- [x] Android Chrome: latency notice, install prompt (v0.3.6)
 
 ## Sprint 3 — Test and polish
-- [ ] Device pass: older and newer iPhones, iPad, Android, desktop Safari/Chrome/Firefox
-- [ ] Accessibility pass: VoiceOver labels, focus order, contrast in all three finishes
-- [ ] Performance: startup time, meter loop cost, memory at full tape
+- [ ] Device pass: older and newer iPhones, iPad, Android, desktop Safari/Chrome/Firefox (Chromium automated; Safari/Firefox reviewed in code only, need real devices)
+- [x] Accessibility pass: VoiceOver labels, focus order, contrast in all three finishes (v0.3.6; contrast passes WCAG AA in all finishes)
+- [x] Performance: startup time, meter loop cost, memory at full tape (v0.3.6: first paint ~150 ms, idle CPU down 98%, undo capped at ~115 MB)
 - [ ] Friends-and-family bug bash (5–10 people), then fix list
 
 ## Sprint 4 — Launch

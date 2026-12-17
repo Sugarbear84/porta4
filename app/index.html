@@ -65,11 +65,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 </style>
 <header class="top">
   <div class="brand"><span class="logo" id="logo">HEADBUMP</span><span class="sk">HB-4 · 4-TRACK CASSETTE</span><button class="help" id="helpb" aria-label="How it works">?</button></div>
-  <div class="bak" id="bak" hidden><button id="bakgo"></button><button id="bakx" aria-label="Dismiss">✕</button></div>
+  <div class="bak" id="bak" role="status" hidden><button id="bakgo"></button><button id="bakx" aria-label="Dismiss">✕</button></div>
   <div class="vus" id="vus"></div>
-  <div class="deck"><div class="ctr" id="ctr" aria-label="Tape counter"></div><svg class="cass" id="cass" viewBox="0 0 160 70" aria-hidden="true"></svg></div>
+  <div class="deck"><div class="ctr" id="ctr" role="timer" aria-label="Tape counter"></div><svg class="cass" id="cass" viewBox="0 0 160 70" aria-hidden="true"></svg></div>
   <button class="leds" id="leds" aria-label="Deck status, open deck settings"></button>
-  <div id="msg"></div>
+  <div id="msg" role="status" aria-live="polite"></div>
   <button id="upd" class="upd" hidden>Update ready. Tap to load it.</button>
 </header>
 
@@ -134,11 +134,11 @@ input[type=range]{width:100%;height:36px;accent-color:var(--acc);margin:0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;align-items:center}
 a.dl{color:var(--acc)}
 </style>
-<dialog id="dlg"><div class="dh"><h2 id="dt"></h2><button class="bt" id="dx">Done</button></div><div class="db" id="dbody"></div></dialog>
+<dialog id="dlg" aria-labelledby="dt"><div class="dh"><h2 id="dt"></h2><button class="bt" id="dx">Done</button></div><div class="db" id="dbody"></div></dialog>
 
 <script>
 {
-const APP={name:'Headbump',model:'HB-4',version:'0.3.5'};
+const APP={name:'Headbump',model:'HB-4',version:'0.3.6'};
 /* ---------- tape model, voiced to published TASCAM Portastudio specs ----------
  424 MKII/MKIII recorder: 40 Hz–16 kHz ±3 dB at 9.5 cm/s (3¾ ips); 40 Hz–10 kHz at 4.8 cm/s.
  Wow & flutter 0.05% WRMS (9.5) / 0.06% (4.8). S/N 55 dB / 54 dB unweighted without dbx, ~90 dB with.
@@ -254,8 +254,10 @@ async function openMic(){
  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
  catch(e){say('Microphone blocked. Allow it in Settings › Safari, and open the app over https.');return false}
- micSrc=ctx.createMediaStreamSource(mic);micSrc.connect(micGain);
+ try{micSrc=ctx.createMediaStreamSource(mic)}catch(e){mic.getTracks().forEach(t=>t.stop());mic=null;say('This browser can’t record from this input at '+Math.round(SR/1000)+' kHz. Set the interface to '+Math.round(SR/1000)+' kHz, or use Chrome or Safari.');return false}
+ micSrc.connect(micGain);
  const tr=mic.getAudioTracks()[0];if(tr){tr.onended=()=>{if(recState||playing)interrupted('The microphone stopped.');mic=null;micSrc=null;armed=-1;ui()};tr.onmute=()=>{if(recState)interrupted('The microphone was taken by another app or a call.')}}
+ if(isAndroid&&S.latMs==null&&!S.andNote){S.andNote=1;saveS();say('Android adds audio delay. Measure latency in Deck before you overdub, so the parts line up.')}
  btCheck().then(b=>{if(b)say('This looks like Bluetooth audio. It lags and drifts, so overdubs won’t line up. Use wired headphones or a USB interface.')});
  return true}
 function closeMic(){if(!mic)return;mic.getTracks().forEach(t=>t.stop());try{micSrc.disconnect()}catch(e){}mic=null;micSrc=null;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
@@ -311,7 +313,7 @@ function commit(rs,pOut,L){
  const iIn=Math.max(0,Math.ceil(idx(rs.pIn))),iOut=Math.min(TAPE_MAX*SR,Math.floor(idx(pOut)));
  if(iOut<=iIn)return;
  const rep=S.retake!=='punch'&&!rs.keep&&lens[t]>iOut,old=lens[t];// replace: the rest of the old take goes too
- ensure(t,iOut);undoStack.push([{t,start:iIn,data:tapes[t].slice(iIn,Math.max(iOut,old)),len:old}]);if(undoStack.length>8)undoStack.shift();
+ ensure(t,iOut);pushUndo([{t,start:iIn,data:tapes[t].slice(iIn,Math.max(iOut,old)),len:old}]);
  const a=tapes[t],xf=Math.round(.005*SR);if(rep)a.fill(0,Math.max(iIn,iOut-xf),old);
  for(let i=iIn;i<iOut;i++){const m=(i-pos0*SR)/r+t0F+D+L-f0,j=Math.floor(m),fr=m-j,v=(j>=0&&j+1<tot)?take[j]+(take[j+1]-take[j])*fr:0,e=Math.min(1,(i-iIn)/xf,(iOut-1-i)/xf);a[i]=a[i]*(1-e)+v*e}
  lens[t]=rep?iOut:Math.max(lens[t],iOut);touch(t);saveT(t);markTake();say('Take printed to '+S.tr[t].name+(rep?'. The rest of the old take was erased (Undo brings it back).':'.'))}
@@ -337,7 +339,10 @@ async function bounce(src,dest,fx,erase){
  const op=[{t:dest,start:0,data:tapes[dest].slice(0,Math.max(n,lens[dest])),len:lens[dest]}];
  ensure(dest,n);tapes[dest].set(b.getChannelData(0),0);lens[dest]=Math.max(lens[dest],n);touch(dest);saveT(dest);
  if(erase)src.forEach(t=>{op.push({t,start:0,data:tapes[t].slice(0,lens[t]),len:lens[t]});tapes[t].fill(0);lens[t]=0;touch(t);saveT(t)});
- markTake();undoStack.push(op);say('Bounced to '+S.tr[dest].name+'. One more tape generation.')}
+ markTake();pushUndo(op);say('Bounced to '+S.tr[dest].name+'. One more tape generation.')}
+// Undo keeps up to 8 steps, but never more than about 10 minutes of mono audio (~115 MB at 48 kHz), oldest dropped first.
+const UNDO_MAX=10*60*48000;
+function pushUndo(op){undoStack.push(op);const n=o=>o.reduce((a,e)=>a+e.data.length,0);let tot=undoStack.reduce((a,o)=>a+n(o),0);while(undoStack.length>1&&(undoStack.length>8||tot>UNDO_MAX))tot-=n(undoStack.shift())}
 function undo(){if(recState)return;const op=undoStack.pop();if(!op){say('Nothing to undo.');return}if(playing)stop();
  for(const e of op){ensure(e.t,e.start+e.data.length);tapes[e.t].set(e.data,e.start);if(e.len<lens[e.t])tapes[e.t].fill(0,e.len,lens[e.t]);lens[e.t]=e.len;touch(e.t);saveT(e.t)}say('Undone.')}
 function wav(b){const ch=b.numberOfChannels,n=b.length,dv=new DataView(new ArrayBuffer(44+n*ch*3)),w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
@@ -373,7 +378,7 @@ function vuSVG(i){const cx=50,cy=74,R=56,pt=(a,r)=>[cx+r*Math.sin(a*Math.PI/180)
  const marks=[-20,-10,-7,-5,-3,-2,-1,0,1,2,3].map(d=>{const a=vuAng(vuPct(d)),[x1,y1]=pt(a,R-6),[x2,y2]=pt(a,R),[tx,ty]=pt(a,R-13);
   return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${d>0?'#c4251c':'#2a2218'}" stroke-width="1.2"/>`+([-20,-10,-5,0,3].includes(d)?`<text x="${tx}" y="${ty+2}" font-size="6.5" text-anchor="middle" fill="${d>0?'#c4251c':'#2a2218'}">${d>0?'+'+d:Math.abs(d)}</text>`:'')}).join('');
  const [ax,ay]=pt(vuAng(vuPct(0)),R),[bx,by]=pt(vuAng(vuPct(3)),R);
- return `<div class="vu"><svg viewBox="0 0 100 58"><defs><radialGradient id="g${i}" cx="50%" cy="100%" r="90%"><stop offset="0" stop-color="var(--vglow)"/><stop offset="1" stop-color="var(--vface)"/></radialGradient></defs>
+ return `<div class="vu" role="img" aria-label="Track ${i+1} meter"><svg viewBox="0 0 100 58" aria-hidden="true"><defs><radialGradient id="g${i}" cx="50%" cy="100%" r="90%"><stop offset="0" stop-color="var(--vglow)"/><stop offset="1" stop-color="var(--vface)"/></radialGradient></defs>
  <rect width="100" height="58" fill="url(#g${i})"/><path d="M${ax} ${ay} A${R} ${R} 0 0 1 ${bx} ${by}" stroke="#c4251c" stroke-width="3" fill="none"/>${marks}
  <text x="50" y="40" font-size="8" text-anchor="middle" fill="#2a2218" font-weight="700">VU</text><text x="7" y="53" font-size="7" fill="#2a2218" font-weight="700">${i+1}</text>
  <line id="nd${i}" x1="50" y1="74" x2="50" y2="20" stroke="#111" stroke-width="1.1" transform="rotate(-48 50 74)"/></svg><span class="pk" id="pk${i}"></span></div>`}
@@ -392,18 +397,19 @@ $('#leds').innerHTML=LEDS.map(([k,l,c])=>`<span class="led" id="L_${k}" style="-
 /* transport icons */
 const IC={rtz:'<path d="M2 1h2.5v12H2zM12 1v12L5 7zM20 1v12l-7-6z"/>',rew:'<path d="M11 1v12L3 7zM20 1v12l-8-6z"/>',ff:'<path d="M2 1v12l8-6zM11 1v12l8-6z"/>',stop:'<path d="M5 1h12v12H5z"/>',play:'<path d="M6 0v14l11-7z"/>',rec:'<circle cx="11" cy="7" r="6.5"/>'};
 const KEYS=[['rtz','RTZ'],['rew','REW'],['ff','F FWD'],['stop','STOP'],['play','PLAY'],['rec','REC']];
-$('#keys').innerHTML=KEYS.map(([k,l])=>`<button class="key ${k}" id="k_${k}" aria-label="${l}"><svg viewBox="0 0 22 14">${IC[k]}</svg><span>${l}</span></button>`).join('');
+$('#keys').innerHTML=KEYS.map(([k,l])=>`<button class="key ${k}" id="k_${k}" aria-label="${l}"><svg viewBox="0 0 22 14" aria-hidden="true">${IC[k]}</svg><span>${l}</span></button>`).join('');
 
 /* mixer strips */
 const KN=[['a1','ECHO','#4f9a5b',0,1,0],['a2','PLATE','#d9b13b',0,1,0],['pan','PAN','#e9e4d8',-1,1,0]];
 const kdeg=(v,lo,hi)=>((v-lo)/(hi-lo))*270-135;
+const vtext=(k,v)=>k==='pan'?(Math.abs(v)<.04?'center':(v<0?'left ':'right ')+Math.round(Math.abs(v)*100)):Math.round(v*100)+'%';
 function renderTracks(){
  $('#mixer').innerHTML=S.tr.map((tr,t)=>`<div class="ch${lens[t]?'':' empty'}" data-t="${t}">
-  <button class="sel" data-a="arm" aria-label="Record select track ${t+1}"><span class="rl" id="rl${t}"></span>REC</button>
-  ${KN.map(([k,l,c,lo,hi])=>`<div class="kn" data-k="${k}" role="slider" tabindex="0" aria-label="${l} track ${t+1}" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${tr[k]}"><div class="kb"><div class="kc" style="--cap:${c};transform:rotate(${kdeg(tr[k],lo,hi)}deg)"></div></div><span class="sk">${l}</span></div>`).join('')}
-  <div class="fd" role="slider" tabindex="0" aria-label="Fader track ${t+1}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${tr.lvl}"><div class="tk"></div><div class="slot"></div><div class="cap" style="top:${capTop(tr.lvl)}px"></div></div>
-  <button class="mute${tr.mute?' on':''}" data-a="mute">MUTE</button>
-  <button class="lab" data-a="ch" aria-label="Track ${t+1} channel settings"><b>${t+1}</b><span></span></button></div>`).join('');
+  <button class="sel" data-a="arm" aria-label="Arm track ${t+1} for recording" aria-pressed="false"><span class="rl" id="rl${t}"></span>REC</button>
+  ${KN.map(([k,l,c,lo,hi])=>`<div class="kn" data-k="${k}" role="slider" tabindex="0" aria-label="${l[0]+l.slice(1).toLowerCase()} track ${t+1}" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${tr[k]}" aria-valuetext="${vtext(k,tr[k])}"><div class="kb"><div class="kc" style="--cap:${c};transform:rotate(${kdeg(tr[k],lo,hi)}deg)"></div></div><span class="sk">${l}</span></div>`).join('')}
+  <div class="fd" role="slider" tabindex="0" aria-label="Level track ${t+1}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${tr.lvl}" aria-valuetext="${vtext('lvl',tr.lvl)}"><div class="tk"></div><div class="slot"></div><div class="cap" style="top:${capTop(tr.lvl)}px"></div></div>
+  <button class="mute${tr.mute?' on':''}" data-a="mute" aria-label="Mute track ${t+1}" aria-pressed="${!!tr.mute}">MUTE</button>
+  <button class="lab" data-a="ch" aria-label="Track ${t+1} settings${/^Track \d+$/.test(tr.name)?'':', '+tr.name.replace(/"/g,'&quot;')}"><b>${t+1}</b><span></span></button></div>`).join('');
  document.querySelectorAll('.lab span').forEach((s,t)=>s.textContent=S.tr[t].name.replace(/^Track \d+$/,'EQ ›'));ui()}
 const FD_H=128,capTop=v=>10+(1-v)*(FD_H-20);
 
@@ -418,39 +424,50 @@ $('#mixer').addEventListener('pointermove',e=>{if(!drag)return;const dy=drag.y-e
 const endDrag=()=>{drag=null};$('#mixer').addEventListener('pointerup',endDrag);$('#mixer').addEventListener('pointercancel',endDrag);
 $('#mixer').addEventListener('keydown',e=>{const el=e.target.closest('.kn,.fd');if(!el)return;const dir={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(!dir)return;e.preventDefault();const t=+el.closest('.ch').dataset.t;
  if(el.classList.contains('fd'))setF(el,t,S.tr[t].lvl+dir*.02);else{const k=el.dataset.k,d=KN.find(x=>x[0]===k);setK(el,t,k,S.tr[t][k]+dir*(d[4]-d[3])/50)}});
-function setF(el,t,v){v=Math.max(0,Math.min(1,v));S.tr[t].lvl=v;el.querySelector('.cap').style.top=capTop(v)+'px';el.setAttribute('aria-valuenow',v.toFixed(2));apply(G);saveS()}
-function setK(el,t,k,v){const d=KN.find(x=>x[0]===k);v=Math.max(d[3],Math.min(d[4],v));if(k==='pan'&&Math.abs(v)<.04)v=0;S.tr[t][k]=v;el.querySelector('.kc').style.transform=`rotate(${kdeg(v,d[3],d[4])}deg)`;el.setAttribute('aria-valuenow',v.toFixed(2));apply(G);saveS()}
+function setF(el,t,v){v=Math.max(0,Math.min(1,v));S.tr[t].lvl=v;el.querySelector('.cap').style.top=capTop(v)+'px';el.setAttribute('aria-valuenow',v.toFixed(2));el.setAttribute('aria-valuetext',vtext(k,v));apply(G);saveS()}
+function setK(el,t,k,v){const d=KN.find(x=>x[0]===k);v=Math.max(d[3],Math.min(d[4],v));if(k==='pan'&&Math.abs(v)<.04)v=0;S.tr[t][k]=v;el.querySelector('.kc').style.transform=`rotate(${kdeg(v,d[3],d[4])}deg)`;el.setAttribute('aria-valuenow',v.toFixed(2));el.setAttribute('aria-valuetext',vtext('lvl',v));apply(G);saveS()}
 
-function ui(){
+function ui(){wakeLoop();
  const on=(k,b,bl)=>{const l=$('#L_'+k);if(l){l.classList.toggle('on',!!b);l.classList.toggle('blink',!!bl)}};
  on('play',playing);on('rec',recState,true);on('hi',S.speed==='high');on('dbx',S.dbx);on('pitch',S.pitch!==0);on('cal',S.latMs!=null);
  $('#L_pitch span').textContent=S.pitch?'PITCH '+(S.pitch>0?'+':'')+S.pitch+'%':'PITCH';
  $('#k_play').classList.toggle('down',playing);$('#k_rec').classList.toggle('down',!!recState);
  for(let t=0;t<NT;t++){const r=$('#rl'+t);if(!r)continue;r.classList.toggle('on',armed===t);r.classList.toggle('live',armed===t&&!!recState);
-  const s=document.querySelector(`.ch[data-t="${t}"] .sel`);s&&s.classList.toggle('on',armed===t)}}
+  const s=document.querySelector(`.ch[data-t="${t}"] .sel`);if(s){s.classList.toggle('on',armed===t);s.setAttribute('aria-pressed',armed===t)}}
+ $('#k_play').setAttribute('aria-pressed',playing);$('#k_rec').setAttribute('aria-pressed',!!recState);
+ $('#leds').setAttribute('aria-label','Deck: '+[playing&&'playing',recState&&'recording',S.speed==='high'?'high speed':'normal speed',S.dbx?'dbx on':'dbx off',S.pitch&&('pitch '+(S.pitch>0?'+':'')+S.pitch+'%'),S.latMs!=null?'latency measured':'latency not measured'].filter(Boolean).join(', ')+'. Open deck settings')}
 let lastCtr='';const needle=[0,0,0,0];
+const lastA=new Map(),setA=(id,k,v)=>{const key=id+k;if(lastA.get(key)===v)return;lastA.set(key,v);const e=document.getElementById(id);e&&e.setAttribute(k,v)};
+const vbuf=new Float32Array(1024),pkOn=[false,false,false,false];
 function loop(now){
  const dt=Math.min(.1,(now-lastT)/1000);lastT=now;const p=ctx?curPos():pos;
  if(playing&&p>=TAPE_MAX)stop();
- const s=fmt(p);if(s!==lastCtr){lastCtr=s;$('#ctr').innerHTML=[...s.padStart(6,' ')].map(c=>c===':'||c==='.'?`<i>${c}</i>`:`<b>${c.trim()}</b>`).join('')}
- const f=p/TAPE_MAX,rL=10+14*(1-f),rR=10+14*f;$('#pL').setAttribute('r',rL);$('#pR').setAttribute('r',rR);
+ const s=fmt(p);if(s!==lastCtr){lastCtr=s;$('#ctr').innerHTML=[...s.padStart(6,' ')].map(c=>c===':'||c==='.'?`<i aria-hidden="true">${c}</i>`:`<b aria-hidden="true">${c.trim()}</b>`).join('');$('#ctr').setAttribute('aria-label','Tape counter '+s.trim())}
+ const f=p/TAPE_MAX,rL=10+14*(1-f),rR=10+14*f;setA('pL','r',rL.toFixed(2));setA('pR','r',rR.toFixed(2));
  const sp=playing?(T?T.R:1):winding?10:0;reel+=sp*dt*160;
- $('#h0').setAttribute('transform',`rotate(${reel*16/rL} 48 35)`);$('#h1').setAttribute('transform',`rotate(${reel*16/rR} 112 35)`);
- if(G){const buf=new Float32Array(1024);
-  G.strips.forEach((st,t)=>{const an=(armed===t&&mic)?micAn:st.an;an.getFloatTimeDomainData(buf);let m=0;for(const v of buf)m+=v*v;
-   const db=20*Math.log10(Math.sqrt(m/1024)*Math.SQRT2/VU0+1e-9),tg=vuPct(db);needle[t]+=(tg-needle[t])*(1-Math.exp(-dt/.065));
-   $('#nd'+t).setAttribute('transform',`rotate(${vuAng(Math.max(-.03,needle[t]))} 50 74)`);$('#pk'+t).classList.toggle('on',db>6)})}
- requestAnimationFrame(loop)}
+ setA('h0','transform',`rotate(${(reel*16/rL).toFixed(1)} 48 35)`);setA('h1','transform',`rotate(${(reel*16/rR).toFixed(1)} 112 35)`);
+ // meters: read the analysers only while sound can move them; once stopped and settled, draw nothing
+ const live=playing||(mic&&armed>=0)||needle.some(n=>n>.002);
+ if(G&&live){
+  G.strips.forEach((st,t)=>{const an=(armed===t&&mic)?micAn:st.an;an.getFloatTimeDomainData(vbuf);let m=0;for(let i=0;i<1024;i++)m+=vbuf[i]*vbuf[i];
+   const db=20*Math.log10(Math.sqrt(m/1024)*Math.SQRT2/VU0+1e-9),tg=vuPct(db);needle[t]+=(tg-needle[t])*(1-Math.exp(-dt/.065));if(!playing&&!(mic&&armed===t)&&needle[t]<.002)needle[t]=0;
+   setA('nd'+t,'transform',`rotate(${vuAng(Math.max(-.03,needle[t])).toFixed(1)} 50 74)`);const pk=db>6;if(pk!==pkOn[t]){pkOn[t]=pk;$('#pk'+t).classList.toggle('on',pk)}})}
+ // fully idle: check twice a second instead of every frame; wakeLoop() brings it back at once
+ if(!live&&!winding){sleeping=true;idleT=setTimeout(()=>{sleeping=false;requestAnimationFrame(loop)},500)}else requestAnimationFrame(loop)}
+var sleeping=false,idleT=0;function wakeLoop(){if(sleeping){clearTimeout(idleT);sleeping=false;lastT=performance.now();requestAnimationFrame(loop)}}
+addEventListener('pointerdown',wakeLoop,true);addEventListener('keydown',wakeLoop,true);
 
 /* sheets */
 const dlg=$('#dlg');let dlgKind='';
-function sheet(kind,title,html,bind){dlgKind=kind;$('#dt').textContent=title;$('#dbody').innerHTML=html;bind&&bind($('#dbody'));if(!dlg.open)dlg.showModal()}
+const segA11y=r=>r.querySelectorAll('.seg').forEach(g=>{g.setAttribute('role','group');const h=g.previousElementSibling;if(h&&h.classList.contains('sec'))g.setAttribute('aria-label',h.textContent);g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('on')))});
+$('#dbody').addEventListener('click',e=>{if(e.target.closest('.seg button'))setTimeout(()=>segA11y($('#dbody')))});
+function sheet(kind,title,html,bind){dlgKind=kind;$('#dt').textContent=title;$('#dbody').innerHTML=html;bind&&bind($('#dbody'));segA11y($('#dbody'));if(!dlg.open)dlg.showModal()}
 $('#dx').onclick=()=>{dlg.close();dlgKind=''};
 const logF=(v,lo,hi)=>Math.round(lo*(hi/lo)**v),unlog=(f,lo,hi)=>Math.log(f/lo)/Math.log(hi/lo);
 function slider(id,label,min,max,step,val,unit,log){const v=log?unlog(val,min,max):val,show=log?logF(v,min,max):val;
- return `<div class="ctl"><label for="${id}">${label}<output id="${id}o">${fmtv(show,unit)}</output></label><input type="range" id="${id}" min="${log?0:min}" max="${log?1:max}" step="${log?.001:step}" value="${v}"></div>`}
+ return `<div class="ctl"><label for="${id}">${label}<output id="${id}o">${fmtv(show,unit)}</output></label><input type="range" id="${id}" min="${log?0:min}" max="${log?1:max}" step="${log?.001:step}" value="${v}" aria-valuetext="${fmtv(show,unit)}"></div>`}
 function fmtv(v,u){if(u==='dB')return(v>0?'+':'')+(+v).toFixed(1)+' dB';if(u==='Hz')return v>=1000?(v/1000).toFixed(2)+' kHz':v+' Hz';if(u==='%')return(v>0?'+':'')+v+'%';if(u==='ms')return Math.round(v)+' ms';if(u==='x')return v+'×';if(u==='pan')return v==0?'C':(v<0?'L':'R')+Math.round(Math.abs(v)*100);if(u==='n')return Math.round(v);return Math.round(v*100)}
-function wire(root,id,min,max,unit,log,fn){const el=root.querySelector('#'+id);el.oninput=()=>{const v=log?logF(+el.value,min,max):+el.value;root.querySelector('#'+id+'o').textContent=fmtv(v,unit);fn(v);apply(G);saveS();ui()}}
+function wire(root,id,min,max,unit,log,fn){const el=root.querySelector('#'+id);el.oninput=()=>{const v=log?logF(+el.value,min,max):+el.value;root.querySelector('#'+id+'o').textContent=fmtv(v,unit);el.setAttribute('aria-valuetext',fmtv(v,unit));fn(v);apply(G);saveS();ui()}}
 const CH=[['drive','Tape drive',-12,12,.5,'dB'],['low','Low · 100 Hz shelf',-10,10,.5,'dB'],['midF','Mid frequency',250,5000,0,'Hz',1],['mid','Mid',-12,12,.5,'dB'],['high','High · 10 kHz shelf',-10,10,.5,'dB']];
 function openCh(t){const tr=S.tr[t];
  sheet('ch',(t+1)+' · '+tr.name,`<div class="sec">MIC PAD</div><div class="seg" id="pd">${[[12,'+12 dB'],[0,'0 dB'],[-12,'−12 dB']].map(([v,l])=>`<button class="bt ${padOf(t)===v?'on':''}" data-v="${v}">${l}</button>`).join('')}</div>
@@ -461,8 +478,8 @@ function openCh(t){const tr=S.tr[t];
  r=>{CH.forEach(c=>wire(r,'c_'+c[0],c[2],c[3],c[5],c[6],v=>tr[c[0]]=v));
   r.querySelectorAll('#pd button').forEach(b=>b.onclick=()=>{tr.pad=+b.dataset.v;r.querySelectorAll('#pd button').forEach(x=>x.classList.toggle('on',x===b));if(armed===t)setMicGain();saveS()});
   r.querySelector('#rn').onclick=()=>{const n=prompt('Track name',tr.name);if(n){tr.name=n.slice(0,24);saveS();renderTracks();$('#dt').textContent=(t+1)+' · '+tr.name}};
-  r.querySelector('#rv').onclick=()=>{if(recState||!lens[t])return;if(playing)stop();undoStack.push([{t,start:0,data:tapes[t].slice(0,lens[t]),len:lens[t]}]);tapes[t].subarray(0,lens[t]).reverse();touch(t);saveT(t);say('Reversed. Undo flips it back.')};
-  r.querySelector('#cl').onclick=()=>{if(recState||!lens[t])return;if(!confirm('Erase '+tr.name+'?'))return;if(playing)stop();undoStack.push([{t,start:0,data:tapes[t].slice(0,lens[t]),len:lens[t]}]);tapes[t].fill(0);lens[t]=0;touch(t);saveT(t)}})}
+  r.querySelector('#rv').onclick=()=>{if(recState||!lens[t])return;if(playing)stop();pushUndo([{t,start:0,data:tapes[t].slice(0,lens[t]),len:lens[t]}]);tapes[t].subarray(0,lens[t]).reverse();touch(t);saveT(t);say('Reversed. Undo flips it back.')};
+  r.querySelector('#cl').onclick=()=>{if(recState||!lens[t])return;if(!confirm('Erase '+tr.name+'?'))return;if(playing)stop();pushUndo([{t,start:0,data:tapes[t].slice(0,lens[t]),len:lens[t]}]);tapes[t].fill(0);lens[t]=0;touch(t);saveT(t)}})}
 function openDeck(){
  const seg=(id,opts,cur)=>`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button class="bt ${String(cur)===String(v)?'on':''}" data-v="${v}">${l}</button>`).join('')}</div>`;
  sheet('deck','Deck',
@@ -482,7 +499,7 @@ function openDeck(){
  <div class="btns"><button class="bt" id="cal">Measure latency</button></div>${slider('nd','Fine nudge',-30,30,.5,S.nudge,'ms')}
  <div class="sec">STORAGE</div><p class="note" id="stor">Checking storage…</p>
  <p class="note">Your tapes live only on this device. Safari and the Home Screen app keep separate tapes, so record in one place and export what you want to keep.</p>
- <div class="sec">SESSION</div><div class="btns"><button class="bt" id="new">New session</button></div>
+ <div class="sec">SESSION</div><div class="btns"><button class="bt inst" id="dinst" ${instEv&&!standalone()?'':'hidden'}>Install app</button><button class="bt" id="new">New session</button></div>
  <p class="note">${APP.name} ${APP.version} · free and open source (MIT) · your recordings never leave this device.</p>`,
  r=>{r.querySelectorAll('#md button').forEach(b=>b.onclick=()=>{S.model=b.dataset.v;setModel();saveS();openDeck()});
   r.querySelectorAll('#sp button').forEach(b=>b.onclick=()=>{S.speed=b.dataset.v;apply(G);saveS();ui();openDeck()});
@@ -493,7 +510,7 @@ function openDeck(){
   wire(r,'et',60,900,'ms',0,v=>S.echo.time=v/1000);wire(r,'ef',0,.9,'',0,v=>S.echo.fb=v);wire(r,'er',0,1,'',0,v=>S.echo.ret=v);wire(r,'pr',0,1,'',0,v=>S.plate.ret=v);wire(r,'ms',0,1,'',0,v=>S.master=v);
   wire(r,'bpm',40,220,'n',0,v=>{S.bpm=v;nextBeat=null});wire(r,'nd',-30,30,'ms',0,v=>S.nudge=v);
   r.querySelector('#ck').onchange=e=>{S.click=e.target.checked;saveS()};r.querySelector('#ci').onchange=e=>{S.countIn=e.target.checked;saveS()};
-  r.querySelector('#cal').onclick=calibrate;storageNote(r.querySelector('#stor'));
+  r.querySelector('#cal').onclick=calibrate;r.querySelector('#dinst').onclick=doInstall;storageNote(r.querySelector('#stor'));
   r.querySelector('#new').onclick=()=>{if(!confirm('Erase all four tracks and reset the deck?'))return;if(playing)stop();const lat=S.latMs,md=S.model;S=defaults();S.latMs=lat;S.model=md;S.sr=SR;tapes=tapes.map(()=>new Float32Array(0));lens=[0,0,0,0];$('#bak').hidden=true;bufCache=[null,null,null,null];undoStack=[];pos=0;for(let t=0;t<NT;t++)saveT(t);apply(G);renderTracks();openDeck()}})}
 function openBounce(){
  sheet('bnc','Bounce',`<p class="note">Mix the source tracks down to one track. The bounce takes your current faders, EQ and sends, then plays back through the tape again: one more generation.</p>
@@ -519,7 +536,7 @@ function openExport(){
 
 /* events */
 $('#mixer').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const t=+b.closest('.ch').dataset.t,a=b.dataset.a;
- if(a==='mute'){S.tr[t].mute=!S.tr[t].mute;b.classList.toggle('on',S.tr[t].mute);apply(G);saveS()}
+ if(a==='mute'){S.tr[t].mute=!S.tr[t].mute;b.classList.toggle('on',S.tr[t].mute);b.setAttribute('aria-pressed',S.tr[t].mute);apply(G);saveS()}
  if(a==='ch')openCh(t);
  if(a==='arm'){if(recState)return;await ready();if(armed===t){armed=-1;closeMic()}else{if(await openMic())armed=t}setMicGain();ui()}});
 $('#k_play').onclick=()=>{if(!playing)play(false)};
@@ -549,14 +566,19 @@ function markTake(){S.unsaved=(S.unsaved||0)+1;S.lastTake=Date.now();saveS();if(
 function showBak(){if(!lens.some(n=>n>0)){if(S.unsaved){S.unsaved=0;saveS()}$('#bak').hidden=true;return}const n=S.unsaved||0;if(!n)return;$('#bakgo').textContent=n+(n===1?' take isn’t':' takes aren’t')+' backed up. Export now';$('#bak').hidden=false}
 $('#bakgo').onclick=()=>{$('#bak').hidden=true;openExport()};$('#bakx').onclick=()=>{$('#bak').hidden=true};
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const UA=navigator.userAgent,isAndroid=/Android/i.test(UA),isIOS=/iPhone|iPad|iPod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;document.querySelectorAll('.inst').forEach(b=>b.hidden=false)});
+addEventListener('appinstalled',()=>{instEv=null;document.querySelectorAll('.inst').forEach(b=>b.hidden=true)});
+async function doInstall(){if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;document.querySelectorAll('.inst').forEach(b=>b.hidden=true)}
+const installHow=()=>isIOS?'In Safari, tap Share › Add to Home Screen.':isAndroid?'In Chrome, tap ⋮ › Install app (or Add to Home screen).':'In Chrome or Edge, use the install icon in the address bar.';
 function openIntro(){
- sheet('intro','Welcome',`<p>A 4-track cassette recorder in your pocket. Four things before your first take:</p>
- ${standalone()?'':'<p class="note"><b>1. Install it.</b> In Safari, tap Share › Add to Home Screen. It then opens full screen and works offline.</p>'}
+ sheet('intro','Welcome',`<p>A 4-track cassette recorder in your pocket. ${standalone()?'Three':'Four'} things before your first take:</p>
+ ${standalone()?'':'<p class="note"><b>1. Install it.</b> '+installHow()+' It then opens full screen and works offline.</p>'}
  <p class="note"><b>${standalone()?1:2}. Wired headphones</b> (or a USB interface) for overdubs. Bluetooth lags too much.</p>
- <p class="note"><b>${standalone()?2:3}. Measure latency once,</b> so overdubs line up. Headphones off, volume up, phone on a table.</p>
+ <p class="note"><b>${standalone()?2:3}. Measure latency once,</b> so overdubs line up. Headphones off, volume up, phone on a table.${isAndroid?' Android phones add more delay than iPhones, so don’t skip this one.':''}</p>
  <p class="note"><b>${standalone()?3:4}. Your tapes stay on this device.</b> Export to back them up.</p>
- <div class="btns"><button class="bt" id="i_cal">Measure latency</button><button class="bt" id="i_go">Start</button></div>`,
- r=>{r.querySelector('#i_go').onclick=()=>{dlg.close();dlgKind=''};r.querySelector('#i_cal').onclick=()=>{dlg.close();dlgKind='';calibrate()}});
+ <div class="btns"><button class="bt inst" id="i_in" ${instEv&&!standalone()?'':'hidden'}>Install</button><button class="bt" id="i_cal">Measure latency</button><button class="bt" id="i_go">Start</button></div>`,
+ r=>{r.querySelector('#i_in').onclick=doInstall;r.querySelector('#i_go').onclick=()=>{dlg.close();dlgKind=''};r.querySelector('#i_cal').onclick=()=>{dlg.close();dlgKind='';calibrate()}});
  S.seenIntro=true;saveS()}
 function openHelp(){
  sheet('help','How it works',`<p class="note"><b>Record:</b> press a strip's REC select key to arm it, then the REC key. While playing, REC punches in and pressing REC again punches out. Recording over a track replaces what was there; if you stop with STOP, the rest of the old take is erased too (change this under Deck).</p>
