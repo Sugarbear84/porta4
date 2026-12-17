@@ -40,7 +40,7 @@ A free, open-source (MIT) web app that people save to their phone. The sprints a
 - [ ] Custom domain on GitHub Pages, then rename the repo
 - [x] Landing page at /get/ (v0.3.2): what it is, install steps per device with a QR code for computers, how to use, the sound specs, FAQ, bug/idea links; share-preview image on both addresses
 - [ ] 20-second demo video on the landing page
-- [ ] Launch posts: home-recording and songwriting communities, Elektronauts
+- [ ] Launch posts: home-recording and songwriting communities, Elektronauts (drafts ready Dec 17; post after the bug bash and demo video)
 - [ ] Optional: pin each release to IPFS as a permanent archive copy
 
 ## Later
