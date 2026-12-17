@@ -170,11 +170,15 @@ const lpr = await lp.evaluate(() => ({
   panels: [...document.querySelectorAll('[data-panel]')].filter(x => !x.hidden).length,
   overflow: document.documentElement.scrollWidth - innerWidth,
   imgs: [...document.images].every(i => i.complete && i.naturalWidth > 0),
+  latest: document.querySelector('#new .ver')?.dataset.ver,
+  callouts: document.querySelectorAll('#controls .co').length, legend: document.querySelectorAll('#controls .legend li').length,
 }));
 check('landing page: Open buttons go to the app at ../', lpr.open.filter(h => h === '../').length >= 2, lpr.open.join(' '));
 check('landing page: share image is an absolute URL to an existing file', /^https:\/\/.+\/get\/og\.png$/.test(lpr.og) && fs.existsSync('app/get/og.png'), lpr.og);
 check('landing page: one install panel shown', lpr.panels === 1);
 check('landing page: images load, nothing wider than a phone', lpr.imgs && lpr.overflow <= 0, `overflow ${lpr.overflow}px`);
+check('landing page: What’s New lists the current version first', lpr.latest === vApp, `${lpr.latest} / ${vApp}`);
+check('landing page: every control callout has a matching entry', lpr.callouts === 12 && lpr.legend === 12, `${lpr.callouts} / ${lpr.legend}`);
 check('landing page: no errors', lpErr.length === 0, lpErr.join(' | '));
 check('service worker leaves /get/ to the network', /pathname\.includes\('\/get\/'\)/.test(sw));
 

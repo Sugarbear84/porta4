@@ -41,6 +41,15 @@ summary::before{content:"\25B6";display:inline-block;width:18px;font-size:11px}d
 html{scroll-padding-top:44px}
 .rad:focus-visible,.btn:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #000;outline-offset:3px}
 img{max-width:100%}
+.shot{position:relative;flex:none;width:300px;margin-left:12px!important;max-width:100%;border:1px solid #000;box-shadow:2px 2px 0 #000;align-self:flex-start}
+.shot img{display:block;width:100%;height:auto}
+.co{position:absolute;transform:translate(-50%,-50%);min-width:22px;padding:0 3px;height:22px;background:#000;color:#fff;box-shadow:0 0 0 2px #fff,0 0 0 3px #000;font:14px/22px "Pixel",Geneva,monospace;text-align:center}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:c}
+.legend li{display:grid;grid-template-columns:30px 1fr;gap:4px 10px;counter-increment:c}
+.legend li::before{content:counter(c);justify-self:start;min-width:22px;padding:0 3px;height:22px;background:#000;color:#fff;font:14px/22px "Pixel",Geneva,monospace;text-align:center;margin-top:1px}
+.ver{border-bottom:1px dotted #000;padding:12px 0}.ver:last-child{border-bottom:0}
+.ver h3{margin:0 0 6px;font:16px/1.3 "Pixel",Geneva,monospace;font-weight:400}
+.ver ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:4px}
 @media (max-width:560px){
  main{padding:20px 10px 40px!important;gap:22px!important}
  .win>div:not(.tb){padding-left:18px!important;padding-right:18px!important}
@@ -58,6 +67,8 @@ img{max-width:100%}
 <a href="#top" aria-label="Headbump" style="display: flex; padding: 4px 10px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path d="M1,1h1v1h-1zM2,1h1v1h-1zM3,1h1v1h-1zM4,1h1v1h-1zM5,1h1v1h-1zM6,1h1v1h-1zM7,1h1v1h-1zM8,1h1v1h-1zM9,1h1v1h-1zM10,1h1v1h-1zM11,1h1v1h-1zM12,1h1v1h-1zM13,1h1v1h-1zM14,1h1v1h-1zM1,2h1v1h-1zM14,2h1v1h-1zM1,3h1v1h-1zM3,3h1v1h-1zM4,3h1v1h-1zM5,3h1v1h-1zM6,3h1v1h-1zM7,3h1v1h-1zM8,3h1v1h-1zM9,3h1v1h-1zM10,3h1v1h-1zM11,3h1v1h-1zM12,3h1v1h-1zM14,3h1v1h-1zM1,4h1v1h-1zM3,4h1v1h-1zM12,4h1v1h-1zM14,4h1v1h-1zM1,5h1v1h-1zM3,5h1v1h-1zM5,5h1v1h-1zM6,5h1v1h-1zM9,5h1v1h-1zM10,5h1v1h-1zM12,5h1v1h-1zM14,5h1v1h-1zM1,6h1v1h-1zM3,6h1v1h-1zM5,6h1v1h-1zM6,6h1v1h-1zM9,6h1v1h-1zM10,6h1v1h-1zM12,6h1v1h-1zM14,6h1v1h-1zM1,7h1v1h-1zM3,7h1v1h-1zM12,7h1v1h-1zM14,7h1v1h-1zM1,8h1v1h-1zM3,8h1v1h-1zM4,8h1v1h-1zM5,8h1v1h-1zM6,8h1v1h-1zM7,8h1v1h-1zM8,8h1v1h-1zM9,8h1v1h-1zM10,8h1v1h-1zM11,8h1v1h-1zM12,8h1v1h-1zM14,8h1v1h-1zM1,9h1v1h-1zM14,9h1v1h-1zM1,10h1v1h-1zM5,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM9,10h1v1h-1zM10,10h1v1h-1zM14,10h1v1h-1zM1,11h1v1h-1zM4,11h1v1h-1zM11,11h1v1h-1zM14,11h1v1h-1zM1,12h1v1h-1zM2,12h1v1h-1zM3,12h1v1h-1zM4,12h1v1h-1zM5,12h1v1h-1zM6,12h1v1h-1zM7,12h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM10,12h1v1h-1zM11,12h1v1h-1zM12,12h1v1h-1zM13,12h1v1h-1zM14,12h1v1h-1z" fill="#000"></path></svg></a>
 <a href="#install" style="padding: 4px 10px; text-decoration: none">Install</a>
 <a href="#use" style="padding: 4px 10px; text-decoration: none">Use</a>
+<a href="#controls" style="padding: 4px 10px; text-decoration: none">Controls</a>
+<a href="#new" style="padding: 4px 10px; text-decoration: none">What’s New</a>
 <a href="#sound" style="padding: 4px 10px; text-decoration: none">Sound</a>
 <a href="#faq" style="padding: 4px 10px; text-decoration: none">FAQ</a>
 <a href="#help" style="padding: 4px 10px; text-decoration: none">Help</a>
@@ -149,6 +160,8 @@ img{max-width:100%}
 <div class="tb px"><i></i><b>Read Me</b></div>
 <div style="padding: 24px 32px 28px; display: flex; flex-direction: column; gap: 12px; max-width: 70ch">
 <p style="margin: 0"><b>Record.</b> Press a strip's REC select key to arm it, then REC. While the tape plays, REC punches in and pressing it again punches out.</p>
+<p style="margin: 0"><b>Set the level.</b> Each track has a mic pad (+12, 0 or −12 dB) in its settings: tap the track’s name label. +12 suits the phone’s built-in mic; −12 is for drums and loud amps. Aim for the meter needle around 0.</p>
+<p style="margin: 0"><b>Redo a take.</b> Record over a track and the new take replaces the old one. Press STOP and the rest of the old take is erased too; punch out with REC instead to keep the rest. UNDO brings back the old take either way.</p>
 <p style="margin: 0"><b>Overdub.</b> Arm the next track and play along. Three more parts, same tape.</p>
 <p style="margin: 0"><b>Bounce.</b> Out of tracks? BOUNCE mixes them down to one. Each bounce goes through the tape again, like it did on a real deck.</p>
 <p style="margin: 0"><b>Varispeed.</b> Record slow, play back at speed. Deck › Pitch, ±12%.</p>
@@ -158,6 +171,36 @@ img{max-width:100%}
 </section>
 </div>
 
+<section id="controls" class="win">
+<div class="tb px"><i></i><b>Controls</b></div>
+<div style="padding: 28px 32px 32px; display: flex; flex-wrap: wrap; gap: 28px">
+<figure style="margin: 0" class="shot"><span class="co" aria-hidden="true" style="left:0%;top:10.5%">1</span><span class="co" aria-hidden="true" style="left:0%;top:19%">2</span><span class="co" aria-hidden="true" style="left:66%;top:19%">3</span><span class="co" aria-hidden="true" style="left:0%;top:24.4%">4</span><span class="co" aria-hidden="true" style="left:0%;top:31%">5</span><span class="co" aria-hidden="true" style="left:0%;top:43.7%">6</span><span class="co" aria-hidden="true" style="left:0%;top:64%">7</span><span class="co" aria-hidden="true" style="left:0%;top:76%">8</span><span class="co" aria-hidden="true" style="left:0%;top:80.3%">9</span><span class="co" aria-hidden="true" style="left:0%;top:87.3%">10</span><span class="co" aria-hidden="true" style="left:0%;top:96.2%">11</span><span class="co" aria-hidden="true" style="left:84%;top:3.2%">12</span><img src="app-shot.jpg" alt="The Headbump deck with numbered callouts matching the list of controls"></figure>
+<div style="flex: 1 1 320px; max-width: 62ch; display: flex; flex-direction: column; gap: 16px">
+<ol class="legend"><li><span><b>VU meters.</b> One per track. When a track is armed, its meter shows the mic. Aim for the needle around 0; the red dot lights at +3.</span></li><li><span><b>Tape counter.</b> Minutes, seconds and tenths. RTZ takes it back to zero.</span></li><li><span><b>Cassette window.</b> The reels turn while the tape runs.</span></li><li><span><b>Status lights.</b> PLAY, REC, HIGH tape speed, dbx noise reduction, PITCH (varispeed is off center), CAL (latency has been measured). Tap them to open Deck.</span></li><li><span><b>REC select.</b> Arms that track for recording and turns on the mic.</span></li><li><span><b>Echo, plate and pan.</b> Drag a knob up or down; double-tap to reset it.</span></li><li><span><b>Fader.</b> The track’s level in the mix.</span></li><li><span><b>MUTE.</b> Silences the track.</span></li><li><span><b>Track label.</b> Opens the track’s settings: mic pad (+12 / 0 / −12 dB), EQ, tape drive, rename, reverse and erase.</span></li><li><span><b>Transport.</b> RTZ, REW, F FWD, STOP, PLAY, REC. REW and F FWD jump 5 seconds when tapped and wind when held. REC punches in and out while the tape plays.</span></li><li><span><b>DECK, BOUNCE, UNDO, EXPORT.</b> Deck holds tape speed, dbx, wow &amp; flutter, pitch, mic trim, what recording over a track does, click, latency and the finish color. Bounce mixes tracks down to one. Undo reverses the last take or bounce. Export saves WAV files.</span></li><li><span><b>? button.</b> How it works, and the intro again.</span></li></ol>
+<p style="margin: 0; padding-top: 6px; border-top: 1px dotted #000">When an update is ready, an orange <b>Update ready</b> bar appears under the tape counter. Tap it while the tape is stopped. Your tapes carry over.</p>
+</div>
+</div>
+</section>
+<section id="new" class="win">
+<div class="tb px"><i></i><b>What’s New</b></div>
+<div style="padding: 12px 32px 24px; max-width: 76ch">
+<div class="ver" data-ver="0.3.5"><h3>0.3.5 · latest</h3><ul>
+<li>The app checks for updates whenever you switch back to it, not only when it restarts.</li>
+<li>The backup reminder clears once you’ve erased your takes.</li></ul></div>
+<div class="ver"><h3>0.3.4</h3><ul>
+<li>Mic pad on every track: +12, 0 or −12 dB, in the track’s settings.</li>
+<li>The input slider in Deck is now a fine trim that adds to every track’s pad.</li></ul></div>
+<div class="ver"><h3>0.3.3</h3><ul>
+<li>Louder recordings by default: the phone’s mic comes in 12 dB hotter.</li>
+<li>Recording over a track replaces it. Choose in Deck whether STOP erases the rest of the old take or keeps it, like real tape.</li></ul></div>
+<div class="ver"><h3>0.3.0</h3><ul>
+<li>Takes are saved while you record and come back after a crash.</li>
+<li>Calls and Siri stop the tape without losing the take. A warning when Bluetooth headphones would throw overdubs off.</li>
+<li>A short intro and a help screen.</li></ul></div>
+<div class="ver"><h3>0.2.0</h3><ul>
+<li>First public version: installs to the Home Screen, works offline and updates itself.</li></ul></div>
+</div>
+</section>
 <div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
 <section id="sound" class="win" style="flex: 999 1 520px">
 <div class="tb px"><i></i><b>Get Info: The Sound</b></div>
@@ -190,7 +233,7 @@ img{max-width:100%}
 <div class="tb px"><i></i><b>Questions</b></div>
 <div style="padding: 20px 32px 28px; display: flex; flex-direction: column">
 <details style="border-bottom: 1px dotted #000; padding: 12px 0"><summary class="px" style="font-size: 16px; min-height: 24px">Is it really free?</summary><p style="margin: 10px 0 0 18px; max-width: 68ch">Yes. No ads, no upgrade, no account. It is open source, so it stays that way.</p></details>
-<details style="border-bottom: 1px dotted #000; padding: 12px 0"><summary class="px" style="font-size: 16px; min-height: 24px">Why isn’t it in the App Store?</summary><p style="margin: 10px 0 0 18px; max-width: 68ch">It’s a web app: you install it straight from your browser, and it updates itself. When a new version is ready, the app shows an Update button and waits until you stop the tape.</p></details>
+<details style="border-bottom: 1px dotted #000; padding: 12px 0"><summary class="px" style="font-size: 16px; min-height: 24px">Why isn’t it in the App Store?</summary><p style="margin: 10px 0 0 18px; max-width: 68ch">It’s a web app: you install it straight from your browser, and it updates itself. It checks for a new version when you open it or switch back to it, then shows an orange Update ready bar under the tape counter. Tap it when the tape is stopped; your tapes carry over.</p></details>
 <details style="border-bottom: 1px dotted #000; padding: 12px 0"><summary class="px" style="font-size: 16px; min-height: 24px">Does it work offline?</summary><p style="margin: 10px 0 0 18px; max-width: 68ch">Yes. Once you’ve opened it, it runs with no connection.</p></details>
 <details style="border-bottom: 1px dotted #000; padding: 12px 0"><summary class="px" style="font-size: 16px; min-height: 24px">Where are my recordings?</summary><p style="margin: 10px 0 0 18px; max-width: 68ch">On your phone, inside the app. Deleting the app or clearing Safari’s website data deletes them, so export anything you want to keep.</p></details>
 <details style="border-bottom: 1px dotted #000; padding: 12px 0"><summary class="px" style="font-size: 16px; min-height: 24px">Can I use AirPods or other Bluetooth headphones?</summary><p style="margin: 10px 0 0 18px; max-width: 68ch">For listening, yes. For overdubbing, no: Bluetooth delays the sound and the delay drifts, so new parts won’t line up. The app warns you when it detects Bluetooth.</p></details>
