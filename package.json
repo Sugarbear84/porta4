@@ -1,6 +1,6 @@
 {
   "name": "headbump",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "A free 4-track cassette sketchpad web app. Tests only; the app itself has no dependencies.",
   "license": "MIT",

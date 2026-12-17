@@ -4,7 +4,9 @@
 
 A free 4-track cassette sketchpad that runs in your phone's browser. You record, overdub, bounce, and get your ideas down before they're gone. It's one self-contained web page with no account, no server and no tracking. Your recordings never leave your device.
 
-**Use it:** https://sugarbear84.github.io/porta4/ — on iPhone, open it in Safari, then Share › Add to Home Screen.
+**Get it:** https://sugarbear84.github.io/porta4/get/ (what it is, and how to install it on iPhone, Android or a computer)
+
+**Open the app directly:** https://sugarbear84.github.io/porta4/
 
 ## What it does
 - 4 tracks with punch-in/out recording, undo, ping-pong bouncing (each bounce is one more tape generation), echo and plate sends, click with count-in
@@ -45,3 +47,5 @@ The tests render audio through the tape chain in headless Chromium and check it 
 Not affiliated with or endorsed by TEAC or TASCAM. Product names are mentioned only to describe the specs the sound is modeled on.
 
 MIT licensed. See [LICENSE](LICENSE).
+
+The landing page uses a subset of GNU Unifont (GPL 2+ with the font embedding exception) for its pixel lettering. Regenerate the QR code with `python3 scripts/qr.py URL app/get/qr.svg` if the address changes.

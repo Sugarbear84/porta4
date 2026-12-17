@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve('app');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff': 'font/woff' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p.endsWith('/')) p += 'index.html';
@@ -117,6 +117,25 @@ check('six transport keys, four strips', ui.keys === 6 && ui.strips === 4, `${ui
 const swOk = await page.evaluate(async () => { try { const r = await navigator.serviceWorker.ready; return !!r.active; } catch { return false; } });
 check('service worker installs', swOk);
 check('no page errors', errors.length === 0, errors.join(' | '));
+
+// Landing page: loads clean, links to the app without moving it, assets and share tags in place
+const lp = await browser.newPage({ viewport: { width: 375, height: 812 } });
+const lpErr = [];
+lp.on('pageerror', e => lpErr.push(e.message)); lp.on('requestfailed', q => lpErr.push('failed ' + q.url()));
+await lp.goto(URL_ + 'get/');
+const lpr = await lp.evaluate(() => ({
+  open: [...document.querySelectorAll('a.btn.def')].map(a => a.getAttribute('href')),
+  og: document.querySelector('meta[property="og:image"]')?.content || '',
+  panels: [...document.querySelectorAll('[data-panel]')].filter(x => !x.hidden).length,
+  overflow: document.documentElement.scrollWidth - innerWidth,
+  imgs: [...document.images].every(i => i.complete && i.naturalWidth > 0),
+}));
+check('landing page: Open buttons go to the app at ../', lpr.open.filter(h => h === '../').length >= 2, lpr.open.join(' '));
+check('landing page: share image is an absolute URL to an existing file', /^https:\/\/.+\/get\/og\.png$/.test(lpr.og) && fs.existsSync('app/get/og.png'), lpr.og);
+check('landing page: one install panel shown', lpr.panels === 1);
+check('landing page: images load, nothing wider than a phone', lpr.imgs && lpr.overflow <= 0, `overflow ${lpr.overflow}px`);
+check('landing page: no errors', lpErr.length === 0, lpErr.join(' | '));
+check('service worker leaves /get/ to the network', /pathname\.includes\('\/get\/'\)/.test(sw));
 
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');

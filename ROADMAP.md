@@ -38,7 +38,8 @@ A free, open-source (MIT) web app that people save to their phone. The sprints a
 - [ ] USPTO trademark search before launch
 - [x] Rename (APP constant, manifest, README) in v0.3.1
 - [ ] Custom domain on GitHub Pages, then rename the repo
-- [ ] Landing section: what it is, 20-second demo, install steps; share-preview image
+- [x] Landing page at /get/ (v0.3.2): what it is, install steps per device with a QR code for computers, how to use, the sound specs, FAQ, bug/idea links; share-preview image on both addresses
+- [ ] 20-second demo video on the landing page
 - [ ] Launch posts: home-recording and songwriting communities, Elektronauts
 - [ ] Optional: pin each release to IPFS as a permanent archive copy
 
