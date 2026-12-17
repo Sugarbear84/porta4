@@ -103,7 +103,7 @@ const ow = await page.evaluate(async () => {
   const fill = () => { const n = 6 * SR, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = .3 * Math.sin(2 * Math.PI * 300 * i / SR); P.tapes()[3].fill(0); P.lens()[3] = 0; P.set(3, a); };
   const proj = (s, e) => { const d = P.tapes()[3]; let c = 0, q = 0; for (let i = s * SR | 0; i < e * SR; i++) { const v = Math.sin(2 * Math.PI * 300 * i / SR); c += d[i] * v; q += v * v; } return +(c / q).toFixed(3); };
   const take = async (viaRec) => { await P.armT(3); P.stop(); P.seek(0); await P.play(true); await wait(2000); if (viaRec) { document.getElementById('k_rec').click(); await wait(300); P.stop(); } else P.stop(); await wait(1500); };
-  const out = { gain: +P.S.inGain, mg: +(P.micGain || 0).toFixed(2) };
+  await wait(150); const out = { gain: +P.S.inGain, pad: P.S.tr[3].pad, mg: +(P.micGain || 0).toFixed(2) };
   P.S.retake = 'replace'; fill(); await take(false);
   out.rep = { over: proj(.3, 1.5), tail: proj(4, 5), len: +(P.lens()[3] / SR).toFixed(2) };
   P.undo(); out.undo = { tail: proj(4, 5), len: +(P.lens()[3] / SR).toFixed(2) };
@@ -111,7 +111,17 @@ const ow = await page.evaluate(async () => {
   P.S.retake = 'punch'; fill(); await take(false); out.punch = { over: proj(.3, 1.5), tail: proj(4, 5) };
   P.S.retake = 'replace'; P.tapes()[3].fill(0); P.lens()[3] = 0; return out;
 });
-check('mic input gain defaults to +12 dB', ow.gain === 12 && Math.abs(ow.mg - 3.98) < .02, `${ow.gain} dB, x${ow.mg}`);
+check('mic pad defaults to +12 dB, trim 0', ow.pad === 12 && ow.gain === 0 && Math.abs(ow.mg - 3.98) < .02, `pad ${ow.pad}, trim ${ow.gain}, x${ow.mg}`);
+const pad = await page.evaluate(async () => {
+  const P = window.__p, wait = ms => new Promise(r => setTimeout(r, ms)), g = () => +(P.micGain).toFixed(3);
+  P.stop(); P.openCh(1); const btns = [...document.querySelectorAll('#pd button')].map(b => b.textContent);
+  document.querySelector('#pd button[data-v="-12"]').click(); await P.armT(1); await wait(150); const t1 = g();
+  P.S.tr[2].pad = 0; await P.armT(2); await wait(150); const t2 = g();
+  await P.armT(0); await wait(150); const t0 = g();
+  document.querySelector('dialog')?.close(); P.S.tr[1].pad = 12; P.S.tr[2].pad = 12; return { btns, t1, t2, t0, saved: P.S.tr[1].pad };
+});
+check('each track has a +12 / 0 / −12 pad in its settings', pad.btns.join('|') === '+12 dB|0 dB|−12 dB', pad.btns.join('|'));
+check('arming a track uses that track’s pad', Math.abs(pad.t1 - .251) < .005 && Math.abs(pad.t2 - 1) < .005 && Math.abs(pad.t0 - 3.981) < .01, JSON.stringify(pad));
 check('recording over a track replaces it', Math.abs(ow.rep.over) < .01 && Math.abs(ow.punch.over) < .01, `replace ${ow.rep.over}, punch ${ow.punch.over} (was 0.3)`);
 check('replace mode: STOP erases the old tail', ow.rep.tail === 0 && ow.rep.len < 3, JSON.stringify(ow.rep));
 check('undo brings the old tail back', ow.undo.tail === 0.3 && ow.undo.len === 6, JSON.stringify(ow.undo));
