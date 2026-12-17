@@ -128,6 +128,16 @@ check('undo brings the old tail back', ow.undo.tail === 0.3 && ow.undo.len === 6
 check('REC punch-out keeps the tail, even in replace mode', ow.recOut.tail === 0.3 && Math.abs(ow.recOut.over) < .01, JSON.stringify(ow.recOut));
 check('punch mode keeps the tail', ow.punch.tail === 0.3, JSON.stringify(ow.punch));
 
+// Backup banner: never nags about takes that were erased
+const bak = await page.evaluate(() => {
+  const P = window.__p; for (let t = 0; t < 4; t++) { P.tapes()[t].fill(0); P.lens()[t] = 0; }
+  P.S.unsaved = 5; P.showBak(); const empty = P.bakShown, cnt = P.S.unsaved;
+  P.set(0, new Float32Array(4800).fill(.1)); P.S.unsaved = 5; P.showBak(); const full = P.bakShown;
+  P.tapes()[0].fill(0); P.lens()[0] = 0; P.set(0, new Float32Array(0)); const after = P.bakShown;
+  document.getElementById('bak').hidden = true; P.S.unsaved = 0; return { empty, cnt, full, after };
+});
+check('backup banner hides and resets when no takes are left', !bak.empty && bak.cnt === 0 && bak.full && !bak.after, JSON.stringify(bak));
+
 // Crash mid-take: reload without stopping; the unfinished take must come back on the next open
 await page.evaluate(async () => { const P = window.__p; P.tapes()[1].fill(0); P.lens()[1] = 0; await P.armT(1); await P.play(true); await new Promise(r => setTimeout(r, 3000)); });
 await page.reload(); await page.waitForFunction(() => window.__p);

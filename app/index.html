@@ -138,7 +138,7 @@ a.dl{color:var(--acc)}
 
 <script>
 {
-const APP={name:'Headbump',model:'HB-4',version:'0.3.4'};
+const APP={name:'Headbump',model:'HB-4',version:'0.3.5'};
 /* ---------- tape model, voiced to published TASCAM Portastudio specs ----------
  424 MKII/MKIII recorder: 40 Hz–16 kHz ±3 dB at 9.5 cm/s (3¾ ips); 40 Hz–10 kHz at 4.8 cm/s.
  Wow & flutter 0.05% WRMS (9.5) / 0.06% (4.8). S/N 55 dB / 54 dB unweighted without dbx, ~90 dB with.
@@ -189,7 +189,7 @@ const saveT=t=>{S.sr=SR;saveS();put('t'+t,tapes[t].slice(0,lens[t]).buffer)};
 
 /* ---------- tape memory ---------- */
 function ensure(t,n){n=Math.min(n,TAPE_MAX*SR);if(tapes[t].length<n){const a=new Float32Array(Math.min(TAPE_MAX*SR,Math.max(n,Math.floor(tapes[t].length*1.5),SR*30)));a.set(tapes[t]);tapes[t]=a}return n}
-const touch=t=>{bufCache[t]=null;renderTracks()};
+const touch=t=>{bufCache[t]=null;renderTracks();if(!lens.some(n=>n>0)&&S.unsaved){S.unsaved=0;saveS();const b=$('#bak');if(b)b.hidden=true}};
 function getBuf(t){if(!bufCache[t]){const b=ctx.createBuffer(1,Math.max(1,lens[t]),SR);b.copyToChannel(tapes[t].subarray(0,lens[t]),0);bufCache[t]=b}return bufCache[t]}
 function resample(a,r){const n=Math.floor(a.length*r),o=new Float32Array(n);for(let i=0;i<n;i++){const x=i/r,j=Math.floor(x),f=x-j;o[i]=(a[j]||0)+((a[j+1]||0)-(a[j]||0))*f}return o}
 
@@ -494,7 +494,7 @@ function openDeck(){
   wire(r,'bpm',40,220,'n',0,v=>{S.bpm=v;nextBeat=null});wire(r,'nd',-30,30,'ms',0,v=>S.nudge=v);
   r.querySelector('#ck').onchange=e=>{S.click=e.target.checked;saveS()};r.querySelector('#ci').onchange=e=>{S.countIn=e.target.checked;saveS()};
   r.querySelector('#cal').onclick=calibrate;storageNote(r.querySelector('#stor'));
-  r.querySelector('#new').onclick=()=>{if(!confirm('Erase all four tracks and reset the deck?'))return;if(playing)stop();const lat=S.latMs,md=S.model;S=defaults();S.latMs=lat;S.model=md;S.sr=SR;tapes=tapes.map(()=>new Float32Array(0));lens=[0,0,0,0];bufCache=[null,null,null,null];undoStack=[];pos=0;for(let t=0;t<NT;t++)saveT(t);apply(G);renderTracks();openDeck()}})}
+  r.querySelector('#new').onclick=()=>{if(!confirm('Erase all four tracks and reset the deck?'))return;if(playing)stop();const lat=S.latMs,md=S.model;S=defaults();S.latMs=lat;S.model=md;S.sr=SR;tapes=tapes.map(()=>new Float32Array(0));lens=[0,0,0,0];$('#bak').hidden=true;bufCache=[null,null,null,null];undoStack=[];pos=0;for(let t=0;t<NT;t++)saveT(t);apply(G);renderTracks();openDeck()}})}
 function openBounce(){
  sheet('bnc','Bounce',`<p class="note">Mix the source tracks down to one track. The bounce takes your current faders, EQ and sends, then plays back through the tape again: one more generation.</p>
  <div class="sec">SOURCES</div>${S.tr.map((tr,t)=>`<label class="chk"><input type="checkbox" class="bs" value="${t}" ${lens[t]&&t<3?'checked':''}>${t+1} · ${tr.name}${lens[t]?'':' (empty)'}</label>`).join('')}
@@ -546,7 +546,7 @@ async function storageNote(el){if(!el)return;let t='';
   t=(p?'The browser has agreed to keep your tapes.':'The browser may clear your tapes if the phone runs low on space. Adding the app to your Home Screen helps.')+(e&&e.usage!=null?' Using '+(e.usage/1048576).toFixed(1)+' MB'+(e.quota?' of '+Math.round(e.quota/1048576)+' MB available.':'.'):'')}
  catch(x){t='Storage status unavailable.'}el.textContent=t}
 function markTake(){S.unsaved=(S.unsaved||0)+1;S.lastTake=Date.now();saveS();if(S.unsaved%5===0)showBak()}
-function showBak(){const n=S.unsaved||0;if(!n)return;$('#bakgo').textContent=n+(n===1?' take isn’t':' takes aren’t')+' backed up. Export now';$('#bak').hidden=false}
+function showBak(){if(!lens.some(n=>n>0)){if(S.unsaved){S.unsaved=0;saveS()}$('#bak').hidden=true;return}const n=S.unsaved||0;if(!n)return;$('#bakgo').textContent=n+(n===1?' take isn’t':' takes aren’t')+' backed up. Export now';$('#bak').hidden=false}
 $('#bakgo').onclick=()=>{$('#bak').hidden=true;openExport()};$('#bakx').onclick=()=>{$('#bak').hidden=true};
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function openIntro(){
@@ -573,7 +573,7 @@ $('#helpb').onclick=openHelp;
 document.title=APP.name;$('#logo').textContent=APP.name.toUpperCase();
 let swReg=null;
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost'){
- navigator.serviceWorker?.register('sw.js').then(r=>{swReg=r;
+ navigator.serviceWorker?.register('sw.js').then(r=>{swReg=r;const chk=()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})};document.addEventListener('visibilitychange',chk);addEventListener('pageshow',chk);setInterval(chk,30*60*1000);chk();
   const offer=w=>{const b=$('#upd');b.hidden=false;b.onclick=()=>{if(playing||recState){say('Stop the tape first.');return}b.textContent='Loading…';w.postMessage('skip')}};
   if(r.waiting)offer(r.waiting);
   r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offer(w)})})}).catch(()=>{});
@@ -589,7 +589,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname
   await delPre('rp:')}
  if(!S.seenIntro)openIntro();else showBak()})();
 
-window.__p={boot:ready,render,undo,seek,openCh,get micGain(){return micGain&&micGain.gain.value},apply:()=>apply(G),get S(){return S},tapes:()=>tapes,lens:()=>lens,set:(t,a)=>{ensure(t,a.length);tapes[t].set(a);lens[t]=Math.max(lens[t],a.length);touch(t)},bounce,wav,play,stop,armT:async t=>{await ready();await openMic();armed=t;setMicGain();ui()},get ctx(){return ctx},get SR(){return SR},VU0,setModel:m=>{S.model=m;setModel()},btLabel:l=>BT.test(l),get recState(){return recState},get playing(){return playing},get dlgKind(){return dlgKind}};
+window.__p={boot:ready,render,showBak,get bakShown(){return !document.getElementById('bak').hidden},undo,seek,openCh,get micGain(){return micGain&&micGain.gain.value},apply:()=>apply(G),get S(){return S},tapes:()=>tapes,lens:()=>lens,set:(t,a)=>{ensure(t,a.length);tapes[t].set(a);lens[t]=Math.max(lens[t],a.length);touch(t)},bounce,wav,play,stop,armT:async t=>{await ready();await openMic();armed=t;setMicGain();ui()},get ctx(){return ctx},get SR(){return SR},VU0,setModel:m=>{S.model=m;setModel()},btLabel:l=>BT.test(l),get recState(){return recState},get playing(){return playing},get dlgKind(){return dlgKind}};
 }
 </script>
 </body>
