@@ -97,6 +97,27 @@ check('interruption stops the tape and keeps the take', !intr.rec && !intr.playi
 const bt = await page.evaluate(() => [window.__p.btLabel('AirPods Pro'), window.__p.btLabel('Powerbeats Pro'), window.__p.btLabel('iPhone Microphone'), window.__p.btLabel('Volt 2')]);
 check('Bluetooth names detected, wired/built-in not', bt.join() === 'true,true,false,false', bt.join());
 
+// Recording over a track: the new take replaces the old one; STOP in "replace" mode erases the old tail, REC punch-out keeps it
+const ow = await page.evaluate(async () => {
+  const P = window.__p, SR = P.SR, wait = ms => new Promise(r => setTimeout(r, ms));
+  const fill = () => { const n = 6 * SR, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = .3 * Math.sin(2 * Math.PI * 300 * i / SR); P.tapes()[3].fill(0); P.lens()[3] = 0; P.set(3, a); };
+  const proj = (s, e) => { const d = P.tapes()[3]; let c = 0, q = 0; for (let i = s * SR | 0; i < e * SR; i++) { const v = Math.sin(2 * Math.PI * 300 * i / SR); c += d[i] * v; q += v * v; } return +(c / q).toFixed(3); };
+  const take = async (viaRec) => { await P.armT(3); P.stop(); P.seek(0); await P.play(true); await wait(2000); if (viaRec) { document.getElementById('k_rec').click(); await wait(300); P.stop(); } else P.stop(); await wait(1500); };
+  const out = { gain: +P.S.inGain, mg: +(P.micGain || 0).toFixed(2) };
+  P.S.retake = 'replace'; fill(); await take(false);
+  out.rep = { over: proj(.3, 1.5), tail: proj(4, 5), len: +(P.lens()[3] / SR).toFixed(2) };
+  P.undo(); out.undo = { tail: proj(4, 5), len: +(P.lens()[3] / SR).toFixed(2) };
+  P.S.retake = 'replace'; fill(); await take(true); out.recOut = { over: proj(.3, 1.5), tail: proj(4, 5) };
+  P.S.retake = 'punch'; fill(); await take(false); out.punch = { over: proj(.3, 1.5), tail: proj(4, 5) };
+  P.S.retake = 'replace'; P.tapes()[3].fill(0); P.lens()[3] = 0; return out;
+});
+check('mic input gain defaults to +12 dB', ow.gain === 12 && Math.abs(ow.mg - 3.98) < .02, `${ow.gain} dB, x${ow.mg}`);
+check('recording over a track replaces it', Math.abs(ow.rep.over) < .01 && Math.abs(ow.punch.over) < .01, `replace ${ow.rep.over}, punch ${ow.punch.over} (was 0.3)`);
+check('replace mode: STOP erases the old tail', ow.rep.tail === 0 && ow.rep.len < 3, JSON.stringify(ow.rep));
+check('undo brings the old tail back', ow.undo.tail === 0.3 && ow.undo.len === 6, JSON.stringify(ow.undo));
+check('REC punch-out keeps the tail, even in replace mode', ow.recOut.tail === 0.3 && Math.abs(ow.recOut.over) < .01, JSON.stringify(ow.recOut));
+check('punch mode keeps the tail', ow.punch.tail === 0.3, JSON.stringify(ow.punch));
+
 // Crash mid-take: reload without stopping; the unfinished take must come back on the next open
 await page.evaluate(async () => { const P = window.__p; P.tapes()[1].fill(0); P.lens()[1] = 0; await P.armT(1); await P.play(true); await new Promise(r => setTimeout(r, 3000)); });
 await page.reload(); await page.waitForFunction(() => window.__p);

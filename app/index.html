@@ -138,7 +138,7 @@ a.dl{color:var(--acc)}
 
 <script>
 {
-const APP={name:'Headbump',model:'HB-4',version:'0.3.2'};
+const APP={name:'Headbump',model:'HB-4',version:'0.3.3'};
 /* ---------- tape model, voiced to published TASCAM Portastudio specs ----------
  424 MKII/MKIII recorder: 40 Hz–16 kHz ±3 dB at 9.5 cm/s (3¾ ips); 40 Hz–10 kHz at 4.8 cm/s.
  Wow & flutter 0.05% WRMS (9.5) / 0.06% (4.8). S/N 55 dB / 54 dB unweighted without dbx, ~90 dB with.
@@ -172,7 +172,7 @@ const wlURL=URL.createObjectURL(new Blob([WL],{type:'application/javascript'}));
 const $=s=>document.querySelector(s);
 const db2=d=>10**(d/20);
 const defTr=i=>({name:'Track '+(i+1),lvl:.75,pan:0,drive:0,low:0,midF:1000,mid:0,high:0,a1:0,a2:0,mute:false});
-const defaults=()=>({speed:'high',dbx:true,wear:1,pitch:0,inGain:0,master:.9,echo:{time:.32,fb:.35,ret:.7},plate:{ret:.6},click:false,bpm:90,countIn:true,model:'brown',latMs:null,nudge:0,sr:0,tr:[0,1,2,3].map(defTr)});
+const defaults=()=>({speed:'high',dbx:true,wear:1,pitch:0,inGain:12,ing2:1,retake:'replace',master:.9,echo:{time:.32,fb:.35,ret:.7},plate:{ret:.6},click:false,bpm:90,countIn:true,model:'brown',latMs:null,nudge:0,sr:0,tr:[0,1,2,3].map(defTr)});
 let S=defaults();
 let ctx=null,SR=48000,G=null,mic=null,micSrc=null,micGain=null,micAn=null,recNode=null;
 let tapes=[0,1,2,3].map(()=>new Float32Array(0)),lens=[0,0,0,0],bufCache=[null,null,null,null];
@@ -309,10 +309,11 @@ function commit(rs,pOut,L){
  const idx=p=>pos0*SR+(p-D-t0F)*r;
  const iIn=Math.max(0,Math.ceil(idx(rs.pIn))),iOut=Math.min(TAPE_MAX*SR,Math.floor(idx(pOut)));
  if(iOut<=iIn)return;
- ensure(t,iOut);undoStack.push([{t,start:iIn,data:tapes[t].slice(iIn,iOut),len:lens[t]}]);if(undoStack.length>8)undoStack.shift();
- const a=tapes[t],xf=Math.round(.005*SR);
+ const rep=S.retake!=='punch'&&!rs.keep&&lens[t]>iOut,old=lens[t];// replace: the rest of the old take goes too
+ ensure(t,iOut);undoStack.push([{t,start:iIn,data:tapes[t].slice(iIn,Math.max(iOut,old)),len:old}]);if(undoStack.length>8)undoStack.shift();
+ const a=tapes[t],xf=Math.round(.005*SR);if(rep)a.fill(0,Math.max(iIn,iOut-xf),old);
  for(let i=iIn;i<iOut;i++){const m=(i-pos0*SR)/r+t0F+D+L-f0,j=Math.floor(m),fr=m-j,v=(j>=0&&j+1<tot)?take[j]+(take[j+1]-take[j])*fr:0,e=Math.min(1,(i-iIn)/xf,(iOut-1-i)/xf);a[i]=a[i]*(1-e)+v*e}
- lens[t]=Math.max(lens[t],iOut);touch(t);saveT(t);markTake();say('Take printed to '+S.tr[t].name+'.')}
+ lens[t]=rep?iOut:Math.max(lens[t],iOut);touch(t);saveT(t);markTake();say('Take printed to '+S.tr[t].name+(rep?'. The rest of the old take was erased (Undo brings it back).':'.'))}
 
 /* click */
 function clickTick(rec){
@@ -467,7 +468,9 @@ function openDeck(){
  ${slider('wear','Wow & flutter (1× = spec)',1,6,.5,S.wear,'x')}
  ${slider('pitch','Pitch',-12,12,1,S.pitch,'%')}
  <p class="note">High speed: 40 Hz–16 kHz, 0.05% wow &amp; flutter. Normal speed: top end closes to 10 kHz. dbx off lets the hiss through at about 55 dB below 0 VU; dbx on keeps it near 90 dB below, but it breathes under quiet parts and doubles the head bump.</p>
- <div class="sec">INPUT</div>${slider('ing','Mic input gain',-12,24,.5,S.inGain,'dB')}
+ <div class="sec">INPUT</div>${slider('ing','Mic input gain',-12,36,.5,S.inGain,'dB')}
+ <div class="sec">RECORDING OVER A TRACK</div>${seg('rt',[['replace','Replace to end'],['punch','Punch in']],S.retake||'replace')}
+ <p class="note">Replace to end: when you press STOP, the rest of the old take on that track is erased. Punch in: like real tape, only the part you recorded over changes. Either way, pressing REC again while the tape rolls punches out and keeps the rest, and Undo brings back the old take.</p>
  <div class="sec">AUX RETURNS</div>${slider('et','Echo time',60,900,5,S.echo.time*1000,'ms')}${slider('ef','Echo feedback',0,.9,.01,S.echo.fb,'')}${slider('er','Echo return',0,1,.01,S.echo.ret,'')}${slider('pr','Plate return',0,1,.01,S.plate.ret,'')}${slider('ms','Master',0,1,.01,S.master,'')}
  <div class="sec">CLICK</div><label class="chk"><input type="checkbox" id="ck" ${S.click?'checked':''}>Click</label><label class="chk"><input type="checkbox" id="ci" ${S.countIn?'checked':''}>One-bar count-in when recording from stop</label>${slider('bpm','Tempo',40,220,1,S.bpm,'n')}
  <div class="sec">OVERDUB LATENCY</div>
@@ -479,9 +482,10 @@ function openDeck(){
  <p class="note">${APP.name} ${APP.version} · free and open source (MIT) · your recordings never leave this device.</p>`,
  r=>{r.querySelectorAll('#md button').forEach(b=>b.onclick=()=>{S.model=b.dataset.v;setModel();saveS();openDeck()});
   r.querySelectorAll('#sp button').forEach(b=>b.onclick=()=>{S.speed=b.dataset.v;apply(G);saveS();ui();openDeck()});
+  r.querySelectorAll('#rt button').forEach(b=>b.onclick=()=>{S.retake=b.dataset.v;saveS();openDeck()});
   r.querySelectorAll('#nr button').forEach(b=>b.onclick=()=>{S.dbx=b.dataset.v==='1';apply(G);saveS();ui();openDeck()});
   wire(r,'wear',1,6,'x',0,v=>S.wear=v);wire(r,'pitch',-12,12,'%',0,v=>{if(recState)return;S.pitch=v;rebase()});
-  wire(r,'ing',-12,24,'dB',0,v=>{S.inGain=v;setMicGain()});
+  wire(r,'ing',-12,36,'dB',0,v=>{S.inGain=v;setMicGain()});
   wire(r,'et',60,900,'ms',0,v=>S.echo.time=v/1000);wire(r,'ef',0,.9,'',0,v=>S.echo.fb=v);wire(r,'er',0,1,'',0,v=>S.echo.ret=v);wire(r,'pr',0,1,'',0,v=>S.plate.ret=v);wire(r,'ms',0,1,'',0,v=>S.master=v);
   wire(r,'bpm',40,220,'n',0,v=>{S.bpm=v;nextBeat=null});wire(r,'nd',-30,30,'ms',0,v=>S.nudge=v);
   r.querySelector('#ck').onchange=e=>{S.click=e.target.checked;saveS()};r.querySelector('#ci').onchange=e=>{S.countIn=e.target.checked;saveS()};
@@ -516,7 +520,7 @@ $('#mixer').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  if(a==='arm'){if(recState)return;await ready();if(armed===t){armed=-1;closeMic()}else{if(await openMic())armed=t}ui()}});
 $('#k_play').onclick=()=>{if(!playing)play(false)};
 $('#k_stop').onclick=()=>stop();
-$('#k_rec').onclick=async()=>{if(recState){punchOut(Math.round(ctx.currentTime*SR));return}if(armed<0){say('Press a track’s REC select key to arm it first.');return}
+$('#k_rec').onclick=async()=>{if(recState){recState.keep=1;punchOut(Math.round(ctx.currentTime*SR));return}if(armed<0){say('Press a track’s REC select key to arm it first.');return}
  if(playing)startRec(Math.round(ctx.currentTime*SR));else play(true)};
 $('#k_rtz').onclick=()=>seek(0);
 function windKey(el,dir){let tm=0,iv=0,held=false;
@@ -551,7 +555,7 @@ function openIntro(){
  r=>{r.querySelector('#i_go').onclick=()=>{dlg.close();dlgKind=''};r.querySelector('#i_cal').onclick=()=>{dlg.close();dlgKind='';calibrate()}});
  S.seenIntro=true;saveS()}
 function openHelp(){
- sheet('help','How it works',`<p class="note"><b>Record:</b> press a strip's REC select key to arm it, then the REC key. While playing, REC punches in and pressing REC again punches out.</p>
+ sheet('help','How it works',`<p class="note"><b>Record:</b> press a strip's REC select key to arm it, then the REC key. While playing, REC punches in and pressing REC again punches out. Recording over a track replaces what was there; if you stop with STOP, the rest of the old take is erased too (change this under Deck).</p>
  <p class="note"><b>Knobs:</b> drag up or down; double-tap to reset. <b>Faders:</b> drag.</p>
  <p class="note"><b>Track label:</b> EQ, tape drive, rename, reverse, erase.</p>
  <p class="note"><b>Bounce:</b> mix tracks down to one, through the tape again. <b>Undo:</b> the last take or bounce.</p>
@@ -572,7 +576,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname
  const hadSW=!!navigator.serviceWorker?.controller;let reloaded=false;navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;reloaded=true;location.reload()});
 }
 /* load session */
-(async()=>{const s=await get('settings');if(s){S=Object.assign(defaults(),s);S.tr=[0,1,2,3].map(i=>Object.assign(defTr(i),(s.tr||[])[i]||{}))}
+(async()=>{const s=await get('settings');if(s){S=Object.assign(defaults(),s);S.tr=[0,1,2,3].map(i=>Object.assign(defTr(i),(s.tr||[])[i]||{}));if(!s.ing2){S.inGain=Math.min(36,(S.inGain||0)+12);S.ing2=1}}
  for(let t=0;t<NT;t++){const b=await get('t'+t);if(b&&b.byteLength){tapes[t]=new Float32Array(b);lens[t]=tapes[t].length}}
  if(S.sr)SR=S.sr;setModel();renderTracks();requestAnimationFrame(loop);
  const rp=await getPre('rp:');
@@ -581,7 +585,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname
   await delPre('rp:')}
  if(!S.seenIntro)openIntro();else showBak()})();
 
-window.__p={boot:ready,render,apply:()=>apply(G),get S(){return S},tapes:()=>tapes,lens:()=>lens,set:(t,a)=>{ensure(t,a.length);tapes[t].set(a);lens[t]=Math.max(lens[t],a.length);touch(t)},bounce,wav,play,stop,armT:async t=>{await ready();await openMic();armed=t;ui()},get ctx(){return ctx},get SR(){return SR},VU0,setModel:m=>{S.model=m;setModel()},btLabel:l=>BT.test(l),get recState(){return recState},get playing(){return playing},get dlgKind(){return dlgKind}};
+window.__p={boot:ready,render,undo,seek,get micGain(){return micGain&&micGain.gain.value},apply:()=>apply(G),get S(){return S},tapes:()=>tapes,lens:()=>lens,set:(t,a)=>{ensure(t,a.length);tapes[t].set(a);lens[t]=Math.max(lens[t],a.length);touch(t)},bounce,wav,play,stop,armT:async t=>{await ready();await openMic();armed=t;ui()},get ctx(){return ctx},get SR(){return SR},VU0,setModel:m=>{S.model=m;setModel()},btLabel:l=>BT.test(l),get recState(){return recState},get playing(){return playing},get dlgKind(){return dlgKind}};
 }
 </script>
 </body>

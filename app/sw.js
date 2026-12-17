@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump VERSION with every release (it must match APP.version in index.html; CI checks).
-const VERSION = '0.3.2';
+const VERSION = '0.3.3';
 const CACHE = 'headbump-' + VERSION;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
