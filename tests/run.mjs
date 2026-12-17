@@ -182,6 +182,29 @@ check('idle deck stops redrawing; playback redraws every frame', perf.idle <= 6 
 check('undo memory is capped', /UNDO_MAX=10\*60\*48000/.test(html) && /pushUndo/.test(html) && !/undoStack\.push\(/.test(html.replace('function pushUndo(op){undoStack.push(op)', '')));
 check('Firefox sample-rate mismatch is caught with a message', /can’t record from this input/.test(html));
 
+// Next track returns to zero; count-in length; tap tempo
+const flow = await page.evaluate(async () => {
+  const P = window.__p, wait = ms => new Promise(r => setTimeout(r, ms)), sel = t => document.querySelector(`.ch[data-t="${t}"] .sel`), out = {};
+  document.querySelector('dialog')?.close(); P.stop(); for (let t = 0; t < 4; t++) if (document.querySelector(`.ch[data-t="${t}"] .sel`).classList.contains('on')) sel(t).click();
+  await wait(100); P.S.click = false; P.S.rtzArm = true; P.seek(0);
+  sel(0).click(); await wait(200); await P.play(true); await wait(1200); P.stop(); await wait(1500);
+  out.posAfterTake = +document.getElementById('ctr').getAttribute('aria-label').match(/[\d:.]+$/)[0].split(':')[1];
+  sel(1).click(); await wait(200); out.posAfterArm = document.getElementById('ctr').getAttribute('aria-label');
+  sel(1).click(); P.S.rtzArm = false; sel(0).click(); await wait(200); await P.play(true); await wait(800); P.stop(); await wait(1500);
+  sel(2).click(); await wait(200); out.keptPos = document.getElementById('ctr').getAttribute('aria-label'); sel(2).click(); P.S.rtzArm = true;
+  P.seek(0); P.S.click = true; P.S.countBars = 2; P.S.bpm = 120; await P.armT(3); const c0 = P.ctx.currentTime; await P.play(true); out.lead = +(P.T.t0 - c0).toFixed(2); P.stop(); await wait(1500);
+  P.S.click = false; P.S.countBars = 1;
+  P.openDeck(); await wait(100); const tap = document.getElementById('tap');
+  for (let i = 0; i < 4; i++) { tap.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(500); }
+  out.bpm = P.S.bpm; out.tapLabel = tap.textContent; out.cin = [...document.querySelectorAll('#cin button')].map(b => b.textContent).join('|');
+  document.querySelector('dialog').close(); P.S.bpm = 90; return out;
+});
+check('arming the next track after a take returns to zero', flow.posAfterTake > 0.5 && /0:00\.0$/.test(flow.posAfterArm), `${flow.posAfterTake} s → ${flow.posAfterArm}`);
+check('return to zero can be turned off', !/0:00\.0$/.test(flow.keptPos), flow.keptPos);
+check('2-bar count-in at 120 BPM waits 4 s', Math.abs(flow.lead - 4.06) < .1, `${flow.lead} s`);
+check('count-in offers off, 1, 2 or 4 bars', flow.cin === 'Off|1 bar|2 bars|4 bars', flow.cin);
+check('tap tempo: four taps 500 ms apart set 120 BPM', Math.abs(flow.bpm - 120) <= 2, `${flow.bpm} · "${flow.tapLabel}"`);
+
 // Android: install steps, latency warning and the install button
 const and = await browser.newPage({ viewport: { width: 412, height: 900 }, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
 await and.goto(URL_); await and.waitForFunction(() => window.__p); await and.waitForTimeout(300);
