@@ -2,7 +2,7 @@
 
 A free, open-source (MIT) web app that people save to their phone. The sprints are about a week each and go in order. Each one ends with CI green and the live site updated.
 
-## Sprint 0 — Infrastructure ✅ (in progress → done when this file lands)
+## Sprint 0 — Infrastructure ✅ (v0.2.0)
 - [x] Repo layout: `app/` is the published site; tests, docs and scripts stay out of it
 - [x] MIT license, README, privacy note, contributing guide, issue templates
 - [x] Offline install: web app manifest, real icons, service worker with versioned cache
@@ -11,19 +11,20 @@ A free, open-source (MIT) web app that people save to their phone. The sprints a
 - [x] Deploy to GitHub Pages only when tests pass
 - [x] Brand-neutral finishes (Black / Brown / Blue); working name set in one constant
 
-## Sprint 1 — Don't lose anyone's takes
-- [ ] Request persistent storage; show storage use and a warning before the device runs out
-- [ ] Tape library: name, save, switch, duplicate and delete tapes (replaces the single erasable session)
-- [ ] Store audio at 16-bit and load only the tape in use, so 4 × 5-minute tracks fit on older iPhones
-- [ ] Explain on screen that Safari and the Home Screen app keep separate storage
-- [ ] "Back up this tape" export reminder after a session with new takes
-- [ ] Autosave written in chunks while recording, so a crash keeps everything up to the crash
+## Sprint 1 — Don't lose anyone's takes ✅ (v0.3.0)
+- [x] Request persistent storage; show storage status and use in Deck
+- [x] Explain that Safari and the Home Screen app keep separate tapes
+- [x] "Takes aren't backed up" reminder on open and every 5 new takes; cleared by exporting
+- [x] Save while recording: the take is written to storage every 2 seconds, and an unfinished take is recovered on the next open
+- [x] A punch-out never writes past the last audio the mic delivered
+- [ ] *Later:* tape library (name, save, switch, duplicate, delete tapes)
+- ~~16-bit storage for older iPhones~~ (dropped: older phones aren't a target)
 
-## Sprint 2 — Robust on real phones
-- [ ] Recover from interruptions: calls, Siri, alarms, headphones unplugged, screen lock; save the partial take and resume cleanly
-- [ ] Detect Bluetooth / high-latency output and warn before overdubbing
-- [ ] Import an audio file onto a track (voice memo, loop, demo)
-- [ ] First-run intro (add to Home Screen, wired headphones, measure latency) and a short help sheet
+## Sprint 2 — Robust on real phones ✅ (v0.3.0)
+- [x] Recover from interruptions: calls/Siri (audio interrupted), headphones plugged or unplugged, mic taken by another app, app sent to background or closed. The take is saved, the tape stops, and the app says why
+- [x] Bluetooth warning when arming, on device changes, and when measured latency is over 120 ms
+- [x] Short first-run intro (install, wired headphones, measure latency, storage) and a help sheet behind the ? button
+- [ ] *Later:* import an audio file onto a track
 - [ ] Android Chrome: latency notice, install prompt
 
 ## Sprint 3 — Test and polish

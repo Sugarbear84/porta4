@@ -31,7 +31,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <style>
 .top{padding:8px 12px 4px;position:relative}
-.brand{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 6px}
+.brand{display:flex;align-items:center;padding:0 4px 6px}
+.help{margin-left:auto;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--legend);font-weight:800;font-size:14px;padding:0}
+.brand .sk{margin-left:10px}
+.bak{display:flex;gap:6px;margin:0 4px 6px}.bak[hidden]{display:none}.bak button{min-height:40px;border-radius:6px;border:1px solid #000;font-size:13px;font-weight:700}
+#bakgo{flex:1;background:var(--vglow);color:#1a0f05}#bakx{width:44px;background:var(--fkey);color:var(--legend)}
 .logo{font-weight:800;font-size:17px;letter-spacing:.04em;color:var(--acc);font-style:italic}
 .vus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px}
 .vu{position:relative;border-radius:5px;overflow:hidden;box-shadow:inset 0 2px 6px #0009}
@@ -55,7 +59,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .upd{margin:6px 4px 0;min-height:40px;width:calc(100% - 8px);border-radius:6px;border:1px solid #000;background:var(--acc);color:#1a0f05;font-weight:700;font-size:13px}
 </style>
 <header class="top">
-  <div class="brand"><span class="logo" id="logo">PORTA-4</span><span class="sk">4-TRACK CASSETTE · MULTITRACK</span></div>
+  <div class="brand"><span class="logo" id="logo">PORTA-4</span><span class="sk">4-TRACK CASSETTE</span><button class="help" id="helpb" aria-label="How it works">?</button></div>
+  <div class="bak" id="bak" hidden><button id="bakgo"></button><button id="bakx" aria-label="Dismiss">✕</button></div>
   <div class="vus" id="vus"></div>
   <div class="deck"><div class="ctr" id="ctr" aria-label="Tape counter"></div><svg class="cass" id="cass" viewBox="0 0 160 70" aria-hidden="true"></svg></div>
   <button class="leds" id="leds" aria-label="Deck status, open deck settings"></button>
@@ -128,7 +133,7 @@ a.dl{color:var(--acc)}
 
 <script>
 {
-const APP={name:'Porta-4',version:'0.2.0'};
+const APP={name:'Porta-4',version:'0.3.0'};
 /* ---------- tape model, voiced to published TASCAM Portastudio specs ----------
  424 MKII/MKIII recorder: 40 Hz–16 kHz ±3 dB at 9.5 cm/s (3¾ ips); 40 Hz–10 kHz at 4.8 cm/s.
  Wow & flutter 0.05% WRMS (9.5) / 0.06% (4.8). S/N 55 dB / 54 dB unweighted without dbx, ~90 dB with.
@@ -172,6 +177,8 @@ let pos=0,playing=false,T=null,srcs=[],armed=-1,recState=null,cap=null,undoStack
 let dbP=null;const idb=()=>dbP||(dbP=new Promise((res,rej)=>{const r=indexedDB.open('porta4',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 async function put(k,v){try{const d=await idb();await new Promise((res,rej)=>{const tx=d.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}}
 async function get(k){try{const d=await idb();return await new Promise((res,rej)=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){return undefined}}
+async function getPre(pre){try{const d=await idb();return await new Promise((res,rej)=>{const out=[],r=d.transaction('kv').objectStore('kv').openCursor(IDBKeyRange.bound(pre,pre+'\uffff'));r.onsuccess=()=>{const c=r.result;if(c){out.push([c.key,c.value]);c.continue()}else res(out)};r.onerror=()=>rej(r.error)})}catch(e){return[]}}
+async function delPre(pre){try{const d=await idb();await new Promise((res,rej)=>{const tx=d.transaction('kv','readwrite');tx.objectStore('kv').delete(IDBKeyRange.bound(pre,pre+'\uffff'));tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}}
 let sT=0;const saveS=()=>{clearTimeout(sT);sT=setTimeout(()=>put('settings',JSON.parse(JSON.stringify(S))),300)};
 const saveT=t=>{S.sr=SR;saveS();put('t'+t,tapes[t].slice(0,lens[t]).buffer)};
 
@@ -231,6 +238,8 @@ function boot(){return booting||(booting=(async()=>{
  micGain=ctx.createGain();micAn=ctx.createAnalyser();micAn.fftSize=1024;micGain.connect(micAn);micGain.connect(recNode);
  if(S.sr&&S.sr!==SR){for(let t=0;t<NT;t++)if(lens[t]){tapes[t]=resample(tapes[t].subarray(0,lens[t]),SR/S.sr);lens[t]=tapes[t].length;saveT(t)}}
  S.sr=SR;bufCache=[null,null,null,null];setMicGain();
+ ctx.onstatechange=()=>{if(ctx.state!=='running'&&playing)interrupted('Audio was interrupted by a call, Siri or another app.')};
+ try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}
 })())}
 async function ready(){await boot();if(ctx.state!=='running')await ctx.resume()}
 const setMicGain=()=>{if(micGain)micGain.gain.value=db2(S.inGain)};
@@ -239,9 +248,19 @@ async function openMic(){
  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
  catch(e){say('Microphone blocked. Allow it in Settings › Safari, and open the app over https.');return false}
- micSrc=ctx.createMediaStreamSource(mic);micSrc.connect(micGain);return true}
+ micSrc=ctx.createMediaStreamSource(mic);micSrc.connect(micGain);
+ const tr=mic.getAudioTracks()[0];if(tr){tr.onended=()=>{if(recState||playing)interrupted('The microphone stopped.');mic=null;micSrc=null;armed=-1;ui()};tr.onmute=()=>{if(recState)interrupted('The microphone was taken by another app or a call.')}}
+ btCheck().then(b=>{if(b)say('This looks like Bluetooth audio. It lags and drifts, so overdubs won’t line up. Use wired headphones or a USB interface.')});
+ return true}
 function closeMic(){if(!mic)return;mic.getTracks().forEach(t=>t.stop());try{micSrc.disconnect()}catch(e){}mic=null;micSrc=null;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
 function latFrames(){let s;if(S.latMs!=null)s=S.latMs/1000;else{s=(ctx.baseLatency||0)+(ctx.outputLatency||0)+.01;const st=mic&&mic.getAudioTracks()[0].getSettings();if(st&&st.latency)s+=st.latency}return Math.round((s+S.nudge/1000)*SR)}
+
+const BT=/airpods|bluetooth|beats|buds|bose|jabra|powerbeats|wh-1000|wf-1000|\bbt\b/i;
+async function btCheck(){
+ if(ctx&&(ctx.outputLatency||0)>.1)return true;
+ try{const tr=mic&&mic.getAudioTracks()[0];if(tr&&BT.test(tr.label))return true;
+  const ds=await navigator.mediaDevices.enumerateDevices();return ds.some(d=>(d.kind==='audiooutput'||d.kind==='audioinput')&&(d.deviceId==='default'||d.deviceId==='')&&BT.test(d.label))}catch(e){return false}}
+function interrupted(why){const was=!!recState;if(playing)stop();say(why+(was?' Recording stopped and the take was saved.':' Tape stopped.'))}
 
 /* ---------- transport ---------- */
 const R=()=>1+S.pitch/100;
@@ -266,15 +285,21 @@ function seek(p){const was=playing&&!recState;if(recState)return;if(playing)stop
 function rebase(){if(!playing)return;const now=ctx.currentTime,p=curPos(),r=R();T={t0:now,t0F:Math.round(now*SR),pos0:p,R:r};srcs.forEach(n=>n&&n.playbackRate.setValueAtTime(r,now));nextBeat=null}
 
 /* recording + punch in/out */
+let pend=null;
+async function startPend(rs){clearInterval(pend&&pend.iv);pend={rs,n:0,saved:0};await delPre('rp:');put('rp:meta',{t:rs.t,pIn:rs.pIn,T:rs.T,L:latFrames(),sr:SR});pend.iv=setInterval(flushPend,2000)}
+function flushPend(){if(!pend)return;const ch=pend.rs.chunks;if(ch.length<=pend.saved)return;const part=ch.slice(pend.saved),tot=part.reduce((a,c)=>a+c.d.length,0),d=new Float32Array(tot);let o=0;for(const c of part){d.set(c.d,o);o+=c.d.length}
+ put('rp:c'+String(pend.n++).padStart(6,'0'),{f:part[0].f,d});pend.saved=ch.length}
+function endPend(rs){if(pend&&pend.rs===rs){clearInterval(pend.iv);pend=null}delPre('rp:')}
 function startRec(pIn){
- recState={t:armed,pIn,T:{...T},chunks:[]};cap=recState.chunks;recNode.port.postMessage(1);
+ recState={t:armed,pIn,T:{...T},chunks:[]};cap=recState.chunks;recNode.port.postMessage(1);startPend(recState);
  G.strips[armed].rm.gain.setValueAtTime(0,pIn/SR);ui()}
 function punchOut(pOut){
  const rs=recState;recState=null;G.strips[rs.t].rm.gain.setValueAtTime(1,Math.max(ctx.currentTime,pOut/SR));
- const L=latFrames();setTimeout(()=>{recNode.port.postMessage(0);setTimeout(()=>{commit(rs,pOut,L);cap=null},80)},(L/SR+.12)*1000);ui()}
+ const L=latFrames();setTimeout(()=>{recNode.port.postMessage(0);setTimeout(()=>{commit(rs,pOut,L);cap=null;endPend(rs)},80)},(L/SR+.12)*1000);ui()}
 function commit(rs,pOut,L){
  const ch=rs.chunks;if(!ch.length){say('No audio came in from the mic.');return}
  const f0=ch[0].f,tot=ch.reduce((a,c)=>a+c.d.length,0),take=new Float32Array(tot);let o=0;for(const c of ch){take.set(c.d,o);o+=c.d.length}
+ pOut=Math.min(pOut,f0+tot-L);// never write past the last audio the mic delivered
  const {t0F,pos0,R:r}=rs.T,D=BASE_D*SR,t=rs.t;
  const idx=p=>pos0*SR+(p-D-t0F)*r;
  const iIn=Math.max(0,Math.ceil(idx(rs.pIn))),iOut=Math.min(TAPE_MAX*SR,Math.floor(idx(pOut)));
@@ -282,7 +307,7 @@ function commit(rs,pOut,L){
  ensure(t,iOut);undoStack.push([{t,start:iIn,data:tapes[t].slice(iIn,iOut),len:lens[t]}]);if(undoStack.length>8)undoStack.shift();
  const a=tapes[t],xf=Math.round(.005*SR);
  for(let i=iIn;i<iOut;i++){const m=(i-pos0*SR)/r+t0F+D+L-f0,j=Math.floor(m),fr=m-j,v=(j>=0&&j+1<tot)?take[j]+(take[j+1]-take[j])*fr:0,e=Math.min(1,(i-iIn)/xf,(iOut-1-i)/xf);a[i]=a[i]*(1-e)+v*e}
- lens[t]=Math.max(lens[t],iOut);touch(t);saveT(t);say('Take printed to '+S.tr[t].name+'.')}
+ lens[t]=Math.max(lens[t],iOut);touch(t);saveT(t);markTake();say('Take printed to '+S.tr[t].name+'.')}
 
 /* click */
 function clickTick(rec){
@@ -305,7 +330,7 @@ async function bounce(src,dest,fx,erase){
  const op=[{t:dest,start:0,data:tapes[dest].slice(0,Math.max(n,lens[dest])),len:lens[dest]}];
  ensure(dest,n);tapes[dest].set(b.getChannelData(0),0);lens[dest]=Math.max(lens[dest],n);touch(dest);saveT(dest);
  if(erase)src.forEach(t=>{op.push({t,start:0,data:tapes[t].slice(0,lens[t]),len:lens[t]});tapes[t].fill(0);lens[t]=0;touch(t);saveT(t)});
- undoStack.push(op);say('Bounced to '+S.tr[dest].name+'. One more tape generation.')}
+ markTake();undoStack.push(op);say('Bounced to '+S.tr[dest].name+'. One more tape generation.')}
 function undo(){if(recState)return;const op=undoStack.pop();if(!op){say('Nothing to undo.');return}if(playing)stop();
  for(const e of op){ensure(e.t,e.start+e.data.length);tapes[e.t].set(e.data,e.start);if(e.len<lens[e.t])tapes[e.t].fill(0,e.len,lens[e.t]);lens[e.t]=e.len;touch(e.t);saveT(e.t)}say('Undone.')}
 function wav(b){const ch=b.numberOfChannels,n=b.length,dv=new DataView(new ArrayBuffer(44+n*ch*3)),w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
@@ -326,7 +351,7 @@ async function calibrate(){
  offs.sort((a,b)=>a-b);if(offs.length<4){say('Could not hear the clicks. Turn the volume up and try again.');return}
  const mid=offs.slice(1,-1),spread=(mid[mid.length-1]-mid[0])/SR*1000;
  if(spread>3){say('Readings were inconsistent ('+spread.toFixed(1)+' ms). Try again somewhere quieter.');return}
- S.latMs=+(offs[offs.length>>1]/SR*1000).toFixed(1);saveS();say('Round-trip latency: '+S.latMs+' ms. Overdubs will line up.');if(dlgKind==='deck')openDeck()}
+ S.latMs=+(offs[offs.length>>1]/SR*1000).toFixed(1);saveS();say('Round-trip latency: '+S.latMs+' ms. '+(S.latMs>120?'That’s very high, which usually means Bluetooth. Use wired headphones for overdubs.':'Overdubs will line up.'));if(dlgKind==='deck')openDeck()}
 
 
 /* ---------- UI ---------- */
@@ -443,6 +468,8 @@ function openDeck(){
  <div class="sec">OVERDUB LATENCY</div>
  <p class="note">${S.latMs!=null?'Measured: '+S.latMs+' ms.':'Not measured yet, so the app is using an estimate.'} To measure, unplug headphones, turn the volume up and put the phone on a table. With wired headphones you can hold an earbud against the mic instead. Bluetooth is too slow and drifts, so don't overdub with it.</p>
  <div class="btns"><button class="bt" id="cal">Measure latency</button></div>${slider('nd','Fine nudge',-30,30,.5,S.nudge,'ms')}
+ <div class="sec">STORAGE</div><p class="note" id="stor">Checking storage…</p>
+ <p class="note">Your tapes live only on this device. Safari and the Home Screen app keep separate tapes, so record in one place and export what you want to keep.</p>
  <div class="sec">SESSION</div><div class="btns"><button class="bt" id="new">New session</button></div>
  <p class="note">${APP.name} ${APP.version} · free and open source (MIT) · your recordings never leave this device.</p>`,
  r=>{r.querySelectorAll('#md button').forEach(b=>b.onclick=()=>{S.model=b.dataset.v;setModel();saveS();openDeck()});
@@ -453,7 +480,7 @@ function openDeck(){
   wire(r,'et',60,900,'ms',0,v=>S.echo.time=v/1000);wire(r,'ef',0,.9,'',0,v=>S.echo.fb=v);wire(r,'er',0,1,'',0,v=>S.echo.ret=v);wire(r,'pr',0,1,'',0,v=>S.plate.ret=v);wire(r,'ms',0,1,'',0,v=>S.master=v);
   wire(r,'bpm',40,220,'n',0,v=>{S.bpm=v;nextBeat=null});wire(r,'nd',-30,30,'ms',0,v=>S.nudge=v);
   r.querySelector('#ck').onchange=e=>{S.click=e.target.checked;saveS()};r.querySelector('#ci').onchange=e=>{S.countIn=e.target.checked;saveS()};
-  r.querySelector('#cal').onclick=calibrate;
+  r.querySelector('#cal').onclick=calibrate;storageNote(r.querySelector('#stor'));
   r.querySelector('#new').onclick=()=>{if(!confirm('Erase all four tracks and reset the deck?'))return;if(playing)stop();const lat=S.latMs,md=S.model;S=defaults();S.latMs=lat;S.model=md;S.sr=SR;tapes=tapes.map(()=>new Float32Array(0));lens=[0,0,0,0];bufCache=[null,null,null,null];undoStack=[];pos=0;for(let t=0;t<NT;t++)saveT(t);apply(G);renderTracks();openDeck()}})}
 function openBounce(){
  sheet('bnc','Bounce',`<p class="note">Mix the source tracks down to one track. The bounce takes your current faders, EQ and sends, then plays back through the tape again: one more generation.</p>
@@ -469,7 +496,7 @@ function openExport(){
  sheet('exp','Export',`<p class="note">24-bit WAV at the session rate. The mix includes the echo and plate tails. Each stem is one track through the tape and its EQ, at unity, with no effects.</p>
  <div class="btns"><button class="bt" id="xm">Prepare mix</button><button class="bt" id="xs">Prepare stems</button></div><div id="xo" class="btns"></div>`,
  r=>{const out=r.querySelector('#xo');
-  const done=files=>{lastFiles=files;out.innerHTML=files.map(f=>`<a class="dl" download="${f.name}" href="${URL.createObjectURL(f)}">Save ${f.name}</a>`).join(' · ')+(navigator.canShare&&navigator.canShare({files})?' <button class="bt" id="sh">Share…</button>':'');
+  const done=files=>{lastFiles=files;S.unsaved=0;saveS();$('#bak').hidden=true;out.innerHTML=files.map(f=>`<a class="dl" download="${f.name}" href="${URL.createObjectURL(f)}">Save ${f.name}</a>`).join(' · ')+(navigator.canShare&&navigator.canShare({files})?' <button class="bt" id="sh">Share…</button>':'');
    const sh=out.querySelector('#sh');if(sh)sh.onclick=()=>navigator.share({files:lastFiles}).catch(()=>{})};
   const stamp=()=>new Date().toLocaleString('sv').slice(0,16).replace(/[: ]/g,'-');
   r.querySelector('#xm').onclick=async()=>{await ready();if(playing)stop();const n=Math.max(...lens);if(!n){say('Nothing recorded yet.');return}out.textContent='Rendering…';
@@ -494,7 +521,40 @@ function windKey(el,dir){let tm=0,iv=0,held=false;
  el.addEventListener('pointercancel',()=>{end();held=false});el.addEventListener('contextmenu',e=>e.preventDefault())}
 windKey($('#k_rew'),-1);windKey($('#k_ff'),1);
 $('#deckb').onclick=openDeck;$('#leds').onclick=openDeck;$('#bncb').onclick=openBounce;$('#undob').onclick=undo;$('#expb').onclick=openExport;
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop()});
+let awayMsg='';
+const goAway=()=>{if(!playing)return;const was=!!recState;stop();flushPend();awayMsg=was?'Recording stopped when the app went to the background. The take was saved.':'Tape stopped when the app went to the background.'};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)goAway();else if(awayMsg){say(awayMsg);awayMsg=''}});
+window.addEventListener('pagehide',goAway);
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(playing)interrupted('Audio device changed (headphones plugged in or unplugged). If you switched headphones, measure latency again.');if(mic)btCheck().then(b=>{if(b)say('This looks like Bluetooth audio. Use wired headphones for overdubs.')})});
+
+/* storage status, backup reminder, intro, help */
+async function storageNote(el){if(!el)return;let t='';
+ try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;
+  t=(p?'The browser has agreed to keep your tapes.':'The browser may clear your tapes if the phone runs low on space. Adding the app to your Home Screen helps.')+(e&&e.usage!=null?' Using '+(e.usage/1048576).toFixed(1)+' MB'+(e.quota?' of '+Math.round(e.quota/1048576)+' MB available.':'.'):'')}
+ catch(x){t='Storage status unavailable.'}el.textContent=t}
+function markTake(){S.unsaved=(S.unsaved||0)+1;S.lastTake=Date.now();saveS();if(S.unsaved%5===0)showBak()}
+function showBak(){const n=S.unsaved||0;if(!n)return;$('#bakgo').textContent=n+(n===1?' take isn’t':' takes aren’t')+' backed up. Export now';$('#bak').hidden=false}
+$('#bakgo').onclick=()=>{$('#bak').hidden=true;openExport()};$('#bakx').onclick=()=>{$('#bak').hidden=true};
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function openIntro(){
+ sheet('intro','Welcome',`<p>A 4-track cassette recorder in your pocket. Four things before your first take:</p>
+ ${standalone()?'':'<p class="note"><b>1. Install it.</b> In Safari, tap Share › Add to Home Screen. It then opens full screen and works offline.</p>'}
+ <p class="note"><b>${standalone()?1:2}. Wired headphones</b> (or a USB interface) for overdubs. Bluetooth lags too much.</p>
+ <p class="note"><b>${standalone()?2:3}. Measure latency once,</b> so overdubs line up. Headphones off, volume up, phone on a table.</p>
+ <p class="note"><b>${standalone()?3:4}. Your tapes stay on this device.</b> Export to back them up.</p>
+ <div class="btns"><button class="bt" id="i_cal">Measure latency</button><button class="bt" id="i_go">Start</button></div>`,
+ r=>{r.querySelector('#i_go').onclick=()=>{dlg.close();dlgKind=''};r.querySelector('#i_cal').onclick=()=>{dlg.close();dlgKind='';calibrate()}});
+ S.seenIntro=true;saveS()}
+function openHelp(){
+ sheet('help','How it works',`<p class="note"><b>Record:</b> press a strip's REC select key to arm it, then the REC key. While playing, REC punches in and pressing REC again punches out.</p>
+ <p class="note"><b>Knobs:</b> drag up or down; double-tap to reset. <b>Faders:</b> drag.</p>
+ <p class="note"><b>Track label:</b> EQ, tape drive, rename, reverse, erase.</p>
+ <p class="note"><b>Bounce:</b> mix tracks down to one, through the tape again. <b>Undo:</b> the last take or bounce.</p>
+ <p class="note"><b>Export:</b> a WAV of the mix or of each track. <b>Deck:</b> tape speed, dbx, wow &amp; flutter, pitch, click, latency, finish.</p>
+ <p class="note"><b>REW / F FWD:</b> tap to jump 5 seconds, hold to wind.</p>
+ <div class="btns"><button class="bt" id="h_intro">Show the intro again</button></div>`,
+ r=>{r.querySelector('#h_intro').onclick=openIntro})}
+$('#helpb').onclick=openHelp;
 
 /* name, offline install, updates */
 document.title=APP.name;$('#logo').textContent=APP.name.toUpperCase();
@@ -509,9 +569,14 @@ if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname
 /* load session */
 (async()=>{const s=await get('settings');if(s){S=Object.assign(defaults(),s);S.tr=[0,1,2,3].map(i=>Object.assign(defTr(i),(s.tr||[])[i]||{}))}
  for(let t=0;t<NT;t++){const b=await get('t'+t);if(b&&b.byteLength){tapes[t]=new Float32Array(b);lens[t]=tapes[t].length}}
- if(S.sr)SR=S.sr;setModel();renderTracks();requestAnimationFrame(loop)})();
+ if(S.sr)SR=S.sr;setModel();renderTracks();requestAnimationFrame(loop);
+ const rp=await getPre('rp:');
+ if(rp.length){const meta=(rp.find(([k])=>k==='rp:meta')||[])[1],cs=rp.filter(([k])=>k!=='rp:meta').map(([,v])=>v);
+  if(meta&&cs.length&&(!S.sr||meta.sr===S.sr)){SR=meta.sr;const last=cs[cs.length-1];commit({t:meta.t,pIn:meta.pIn,T:meta.T,chunks:cs},last.f+last.d.length-meta.L,meta.L);say('Recovered an unfinished take on '+S.tr[meta.t].name+'.')}
+  await delPre('rp:')}
+ if(!S.seenIntro)openIntro();else showBak()})();
 
-window.__p={boot:ready,render,apply:()=>apply(G),get S(){return S},tapes:()=>tapes,lens:()=>lens,set:(t,a)=>{ensure(t,a.length);tapes[t].set(a);lens[t]=Math.max(lens[t],a.length);touch(t)},bounce,wav,play,stop,armT:async t=>{await ready();await openMic();armed=t;ui()},get ctx(){return ctx},get SR(){return SR},VU0,setModel:m=>{S.model=m;setModel()}};
+window.__p={boot:ready,render,apply:()=>apply(G),get S(){return S},tapes:()=>tapes,lens:()=>lens,set:(t,a)=>{ensure(t,a.length);tapes[t].set(a);lens[t]=Math.max(lens[t],a.length);touch(t)},bounce,wav,play,stop,armT:async t=>{await ready();await openMic();armed=t;ui()},get ctx(){return ctx},get SR(){return SR},VU0,setModel:m=>{S.model=m;setModel()},btLabel:l=>BT.test(l),get recState(){return recState},get playing(){return playing},get dlgKind(){return dlgKind}};
 }
 </script>
 </body>

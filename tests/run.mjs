@@ -37,6 +37,8 @@ page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(URL_);
 await page.waitForFunction(() => window.__p);
+await page.waitForTimeout(300);
+check('first launch shows the intro', await page.evaluate(() => window.__p.dlgKind === 'intro'));
 
 const r = await page.evaluate(async () => {
   const P = window.__p; await P.boot();
@@ -81,6 +83,27 @@ check('hiss with dbx about −90 dB re 0 VU', within(r.hissOn, -96, -86), r.hiss
 check('bounce lands on track 4 and erases sources', r.bounce[3] > 1.4 && r.bounce[0] === 0 && r.bounce[1] === 0, JSON.stringify(r.bounce));
 check('WAV export produces a file', r.wav > 44, r.wav + ' bytes');
 check('recording from the mic prints a take', r.recSec > 1 && r.recRms > 0.0005, `${r.recSec.toFixed(2)} s, rms ${r.recRms.toFixed(4)}`);
+
+// Interruption mid-take (call / Siri): the context is suspended; the take must be kept and the tape stopped
+const intr = await page.evaluate(async () => {
+  const P = window.__p, SR = P.SR; P.tapes()[0].fill(0); P.lens()[0] = 0;
+  await P.armT(0); await P.play(true); await new Promise(r => setTimeout(r, 1500));
+  await P.ctx.suspend(); await new Promise(r => setTimeout(r, 1500));
+  const res = { rec: !!P.recState, playing: P.playing, sec: P.lens()[0] / SR };
+  await P.ctx.resume(); return res;
+});
+check('interruption stops the tape and keeps the take', !intr.rec && !intr.playing && intr.sec > 0.8, JSON.stringify(intr));
+
+const bt = await page.evaluate(() => [window.__p.btLabel('AirPods Pro'), window.__p.btLabel('Powerbeats Pro'), window.__p.btLabel('iPhone Microphone'), window.__p.btLabel('Volt 2')]);
+check('Bluetooth names detected, wired/built-in not', bt.join() === 'true,true,false,false', bt.join());
+
+// Crash mid-take: reload without stopping; the unfinished take must come back on the next open
+await page.evaluate(async () => { const P = window.__p; P.tapes()[1].fill(0); P.lens()[1] = 0; await P.armT(1); await P.play(true); await new Promise(r => setTimeout(r, 3000)); });
+await page.reload(); await page.waitForFunction(() => window.__p);
+await page.waitForFunction(() => window.__p.lens()[1] > 0, null, { timeout: 5000 }).catch(() => {});
+const rec = await page.evaluate(() => ({ sec: window.__p.lens()[1] / window.__p.SR, msg: document.getElementById('msg').textContent }));
+check('unfinished take recovered after a crash', rec.sec > 1.5, `${rec.sec.toFixed(2)} s · "${rec.msg}"`);
+check('intro shows only once', await page.evaluate(() => window.__p.dlgKind !== 'intro'));
 
 // UI: finishes switch, legacy saved values migrate, faders respond
 const ui = await page.evaluate(() => {

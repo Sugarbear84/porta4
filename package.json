@@ -1,6 +1,6 @@
 {
   "name": "porta4",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "A free 4-track cassette sketchpad web app. Tests only; the app itself has no dependencies.",
   "license": "MIT",
