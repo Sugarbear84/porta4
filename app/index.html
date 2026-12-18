@@ -37,7 +37,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 <style>
 .top{padding:8px 12px 4px;position:relative}
 .brand{display:flex;align-items:center;padding:0 4px 6px}
-.help{margin-left:auto;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--legend);font-weight:800;font-size:14px;padding:0}
+.help{margin-left:auto;flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--legend);padding:0;display:grid;place-items:center}
+.help svg{width:21px;height:21px}
+@media (max-width:350px){.sk{display:none}}
+.ico{display:inline-grid;place-items:center;width:26px;height:26px;margin:0 2px;vertical-align:-8px;border-radius:7px;background:#fff;color:#0a7aff;border:1px solid #c9c9ce}
+.ico svg{width:18px;height:18px}
+.inb{display:flex;gap:6px;margin:0 4px 6px}.inb[hidden]{display:none}
+.inb button{min-height:44px;border-radius:6px;border:1px solid #000;font-size:13px;font-weight:700;text-align:left;padding:4px 10px;line-height:1.5}
+#inbgo{flex:1;background:var(--panel2);color:var(--legend)}#inbx{width:44px;flex:none;text-align:center;background:var(--fkey);color:var(--legend)}
+.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}.steps li{line-height:1.6}
 .brand .sk{margin-left:10px}
 .bak{display:flex;gap:6px;margin:0 4px 6px}.bak[hidden]{display:none}.bak button{min-height:40px;border-radius:6px;border:1px solid #000;font-size:13px;font-weight:700}
 #bakgo{flex:1;background:var(--vglow);color:#1a0f05}#bakx{width:44px;background:var(--fkey);color:var(--legend)}
@@ -64,7 +72,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .upd{margin:6px 4px 0;min-height:40px;width:calc(100% - 8px);border-radius:6px;border:1px solid #000;background:var(--acc);color:#1a0f05;font-weight:700;font-size:13px}
 </style>
 <header class="top">
-  <div class="brand"><span class="logo" id="logo">HEADBUMP</span><span class="sk">HB-4 · 4-TRACK CASSETTE</span><button class="help" id="helpb" aria-label="How it works">?</button></div>
+  <div class="brand"><span class="logo" id="logo">HEADBUMP</span><span class="sk">HB-4 · 4-TRACK CASSETTE</span><button class="help" id="gearb" aria-label="Deck settings and help"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.2 0 1.8l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7c-.1-.6-.1-1.2 0-1.8l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" transform="translate(0 1.2)"/></svg></button></div>
+  <div class="inb" id="inb" hidden><button id="inbgo"></button><button id="inbx" aria-label="Hide install tip">✕</button></div>
   <div class="bak" id="bak" role="status" hidden><button id="bakgo"></button><button id="bakx" aria-label="Dismiss">✕</button></div>
   <div class="vus" id="vus"></div>
   <div class="deck"><div class="ctr" id="ctr" role="timer" aria-label="Tape counter"></div><svg class="cass" id="cass" viewBox="0 0 160 70" aria-hidden="true"></svg></div>
@@ -138,7 +147,7 @@ a.dl{color:var(--acc)}
 
 <script>
 {
-const APP={name:'Headbump',model:'HB-4',version:'0.3.7'};
+const APP={name:'Headbump',model:'HB-4',version:'0.3.8'};
 /* ---------- tape model, voiced to published TASCAM Portastudio specs ----------
  424 MKII/MKIII recorder: 40 Hz–16 kHz ±3 dB at 9.5 cm/s (3¾ ips); 40 Hz–10 kHz at 4.8 cm/s.
  Wow & flutter 0.05% WRMS (9.5) / 0.06% (4.8). S/N 55 dB / 54 dB unweighted without dbx, ~90 dB with.
@@ -483,7 +492,8 @@ function openCh(t){const tr=S.tr[t];
 function openDeck(){
  const seg=(id,opts,cur)=>`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button class="bt ${String(cur)===String(v)?'on':''}" data-v="${v}">${l}</button>`).join('')}</div>`;
  sheet('deck','Deck',
- `<div class="sec">LOOK</div>${seg('md',[['black','Black'],['brown','Brown'],['blue','Blue']],S.model||'brown')}
+ `<div class="sec">HELP</div><div class="btns"><button class="bt" id="d_help">How it works</button><button class="bt" id="d_intro">Welcome screen</button>${isIOS&&!standalone()?'<button class="bt" id="d_inst">Add to Home Screen</button>':''}</div>
+ <div class="sec">LOOK</div>${seg('md',[['black','Black'],['brown','Brown'],['blue','Blue']],S.model||'brown')}
  <div class="sec">TAPE</div>${seg('sp',[['high','High · 3¾ ips'],['normal','Normal · 1⅞ ips']],S.speed)}
  ${seg('nr',[[1,'dbx on'],[0,'dbx off']],S.dbx?1:0)}
  ${slider('wear','Wow & flutter (1× = spec)',1,6,.5,S.wear,'x')}
@@ -515,7 +525,7 @@ function openDeck(){
   const tapB=r.querySelector('#tap');let taps=[];tapB.onpointerdown=e=>{e.preventDefault();const now=performance.now();if(taps.length&&now-taps[taps.length-1]>2000)taps=[];taps.push(now);if(taps.length>6)taps.shift();
    if(taps.length>=2){const avg=(taps[taps.length-1]-taps[0])/(taps.length-1),bpm=Math.max(40,Math.min(220,Math.round(60000/avg)));S.bpm=bpm;nextBeat=null;const sl=r.querySelector('#bpm');sl.value=bpm;sl.setAttribute('aria-valuetext',String(bpm));r.querySelector('#bpmo').textContent=bpm;tapB.textContent='Tap tempo · '+bpm;saveS()}else tapB.textContent='Tap again…'};
   tapB.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();tapB.onpointerdown(e)}};
-  r.querySelector('#cal').onclick=calibrate;r.querySelector('#dinst').onclick=doInstall;storageNote(r.querySelector('#stor'));
+  r.querySelector('#d_help').onclick=openHelp;r.querySelector('#d_intro').onclick=openIntro;const di=r.querySelector('#d_inst');if(di)di.onclick=openInstall;r.querySelector('#cal').onclick=calibrate;r.querySelector('#dinst').onclick=doInstall;storageNote(r.querySelector('#stor'));
   r.querySelector('#new').onclick=()=>{if(!confirm('Erase all four tracks and reset the deck?'))return;if(playing)stop();const lat=S.latMs,md=S.model;S=defaults();S.latMs=lat;S.model=md;S.sr=SR;tapes=tapes.map(()=>new Float32Array(0));lens=[0,0,0,0];$('#bak').hidden=true;bufCache=[null,null,null,null];undoStack=[];pos=0;for(let t=0;t<NT;t++)saveT(t);apply(G);renderTracks();openDeck()}})}
 function openBounce(){
  sheet('bnc','Bounce',`<p class="note">Mix the source tracks down to one track. The bounce takes your current faders, EQ and sends, then plays back through the tape again: one more generation.</p>
@@ -575,15 +585,23 @@ const UA=navigator.userAgent,isAndroid=/Android/i.test(UA),isIOS=/iPhone|iPad|iP
 let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;document.querySelectorAll('.inst').forEach(b=>b.hidden=false)});
 addEventListener('appinstalled',()=>{instEv=null;document.querySelectorAll('.inst').forEach(b=>b.hidden=true)});
 async function doInstall(){if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;document.querySelectorAll('.inst').forEach(b=>b.hidden=true)}
-const installHow=()=>isIOS?'In Safari, tap Share › Add to Home Screen.':isAndroid?'In Chrome, tap ⋮ › Install app (or Add to Home screen).':'In Chrome or Edge, use the install icon in the address bar.';
+const SAF={more:'<span class="ico" role="img" aria-label="More button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="16.5" cy="12" r="1.5" fill="currentColor"/></svg></span>',
+ share:'<span class="ico" role="img" aria-label="Share button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14V3M8.5 6.5 12 3l3.5 3.5"/></svg></span>',
+ add:'<span class="ico" role="img" aria-label="Add button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span>'};
+const iosSteps=()=>`<ol class="steps"><li>Open this page in <b>Safari</b>.</li>
+ <li>Tap ${SAF.more} next to the address bar, then ${SAF.share} <b>Share</b>. On older iPhones, ${SAF.share} sits in the toolbar at the bottom.</li>
+ <li>Scroll down and tap ${SAF.add} <b>Add to Home Screen</b>. Leave <b>Open as Web App</b> on, then tap <b>Add</b>.</li>
+ <li>Open Headbump from its new icon on your Home Screen, and allow the microphone.</li></ol>`;
+function openInstall(){sheet('install','Add to Home Screen',`<p>On your Home Screen, Headbump opens full screen, works offline and keeps its own tapes.</p>${iosSteps()}`)}
+const installHow=()=>isIOS?`In Safari, tap ${SAF.more} › ${SAF.share} <b>Share</b> › ${SAF.add} <b>Add to Home Screen</b>.`:isAndroid?'In Chrome, tap ⋮ › Install app (or Add to Home screen).':'In Chrome or Edge, use the install icon in the address bar.';
 function openIntro(){
  sheet('intro','Welcome',`<p>A 4-track cassette recorder in your pocket. ${standalone()?'Three':'Four'} things before your first take:</p>
  ${standalone()?'':'<p class="note"><b>1. Install it.</b> '+installHow()+' It then opens full screen and works offline.</p>'}
  <p class="note"><b>${standalone()?1:2}. Wired headphones</b> (or a USB interface) for overdubs. Bluetooth lags too much.</p>
  <p class="note"><b>${standalone()?2:3}. Measure latency once,</b> so overdubs line up. Headphones off, volume up, phone on a table.${isAndroid?' Android phones add more delay than iPhones, so don’t skip this one.':''}</p>
  <p class="note"><b>${standalone()?3:4}. Your tapes stay on this device.</b> Export to back them up.</p>
- <div class="btns"><button class="bt inst" id="i_in" ${instEv&&!standalone()?'':'hidden'}>Install</button><button class="bt" id="i_cal">Measure latency</button><button class="bt" id="i_go">Start</button></div>`,
- r=>{r.querySelector('#i_in').onclick=doInstall;r.querySelector('#i_go').onclick=()=>{dlg.close();dlgKind=''};r.querySelector('#i_cal').onclick=()=>{dlg.close();dlgKind='';calibrate()}});
+ <div class="btns">${isIOS&&!standalone()?'<button class="bt" id="i_how">Show me how</button>':''}<button class="bt inst" id="i_in" ${instEv&&!standalone()?'':'hidden'}>Install</button><button class="bt" id="i_cal">Measure latency</button><button class="bt" id="i_go">Start</button></div>`,
+ r=>{r.querySelector('#i_in').onclick=doInstall;const ih=r.querySelector('#i_how');if(ih)ih.onclick=openInstall;r.querySelector('#i_go').onclick=()=>{dlg.close();dlgKind=''};r.querySelector('#i_cal').onclick=()=>{dlg.close();dlgKind='';calibrate()}});
  S.seenIntro=true;saveS()}
 function openHelp(){
  sheet('help','How it works',`<p class="note"><b>Record:</b> press a strip's REC select key to arm it, then the REC key. While playing, REC punches in and pressing REC again punches out. Recording over a track replaces what was there; if you stop with STOP, the rest of the old take is erased too (change this under Deck).</p>
@@ -594,7 +612,9 @@ function openHelp(){
  <p class="note"><b>REW / F FWD:</b> tap to jump 5 seconds, hold to wind.</p>
  <div class="btns"><button class="bt" id="h_intro">Show the intro again</button></div>`,
  r=>{r.querySelector('#h_intro').onclick=openIntro})}
-$('#helpb').onclick=openHelp;
+$('#gearb').onclick=openDeck;
+if(isIOS&&!standalone()&&!S.inbX){$('#inb').hidden=false;$('#inbgo').innerHTML=`Add to Home Screen: ${SAF.more} › ${SAF.share} › ${SAF.add}`;$('#inbgo').setAttribute('aria-label','How to add Headbump to your Home Screen');}
+$('#inbgo').onclick=openInstall;$('#inbx').onclick=()=>{$('#inb').hidden=true;S.inbX=1;saveS()};
 
 /* name, offline install, updates */
 document.title=APP.name;$('#logo').textContent=APP.name.toUpperCase();

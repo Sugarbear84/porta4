@@ -205,6 +205,30 @@ check('2-bar count-in at 120 BPM waits 4 s', Math.abs(flow.lead - 4.06) < .1, `$
 check('count-in offers off, 1, 2 or 4 bars', flow.cin === 'Off|1 bar|2 bars|4 bars', flow.cin);
 check('tap tempo: four taps 500 ms apart set 120 BPM', Math.abs(flow.bpm - 120) <= 2, `${flow.bpm} · "${flow.tapLabel}"`);
 
+// Global controls: the gear opens Deck, and Help sits at the top of Deck
+const gear = await page.evaluate(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), d = document.querySelector('dialog'); d.close();
+  document.getElementById('gearb').click(); await wait(100); const title = document.getElementById('dt').textContent, first = document.querySelector('#dbody .sec')?.textContent;
+  document.getElementById('d_help').click(); await wait(100); const help = document.getElementById('dt').textContent; d.close();
+  return { title, first, help, label: document.getElementById('gearb').getAttribute('aria-label') };
+});
+check('gear button opens Deck, with Help at the top', gear.title === 'Deck' && gear.first === 'HELP' && gear.help === 'How it works', JSON.stringify(gear));
+
+// iPhone Safari: install bar with the button icons, full steps, and it stays hidden once dismissed
+const ios = await browser.newPage({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' });
+await ios.goto(URL_); await ios.waitForFunction(() => window.__p); await ios.waitForTimeout(400);
+const io = await ios.evaluate(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), d = document.querySelector('dialog'), q = s => document.querySelector(s);
+  const intro = { icons: d.querySelectorAll('#dbody .ico').length, how: !!d.querySelector('#i_how') }; d.close();
+  const bar = { shown: !q('#inb').hidden, icons: q('#inbgo').querySelectorAll('.ico').length };
+  q('#inbgo').click(); await wait(100); const sheet = { title: q('#dt').textContent, steps: d.querySelectorAll('#dbody ol.steps li').length, text: q('#dbody').textContent }; d.close();
+  q('#inbx').click(); return { intro, bar, sheet, gone: q('#inb').hidden, saved: window.__p.S.inbX };
+});
+check('iPhone: welcome screen shows the install path with button icons', io.intro.icons === 3 && io.intro.how, JSON.stringify(io.intro));
+check('iPhone: install bar shows the ⋯ › Share › Add icons and opens the steps', io.bar.shown && io.bar.icons === 3 && io.sheet.title === 'Add to Home Screen' && io.sheet.steps === 4 && /Open as Web App/.test(io.sheet.text), JSON.stringify(io.bar));
+check('iPhone: hiding the install bar is remembered', io.gone && io.saved === 1);
+await ios.close();
+
 // Android: install steps, latency warning and the install button
 const and = await browser.newPage({ viewport: { width: 412, height: 900 }, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
 await and.goto(URL_); await and.waitForFunction(() => window.__p); await and.waitForTimeout(300);
@@ -230,6 +254,7 @@ const lpr = await lp.evaluate(() => ({
   overflow: document.documentElement.scrollWidth - innerWidth,
   imgs: [...document.images].every(i => i.complete && i.naturalWidth > 0),
   latest: document.querySelector('#new .ver')?.dataset.ver,
+  iosIcons: document.querySelectorAll('[data-panel="phone"] .ico').length,
   callouts: document.querySelectorAll('#controls .co').length, legend: document.querySelectorAll('#controls .legend li').length,
 }));
 check('landing page: Open buttons go to the app at ../', lpr.open.filter(h => h === '../').length >= 2, lpr.open.join(' '));
@@ -238,6 +263,7 @@ check('landing page: one install panel shown', lpr.panels === 1);
 check('landing page: images load, nothing wider than a phone', lpr.imgs && lpr.overflow <= 0, `overflow ${lpr.overflow}px`);
 check('landing page: What’s New lists the current version first', lpr.latest === vApp, `${lpr.latest} / ${vApp}`);
 check('landing page: every control callout has a matching entry', lpr.callouts === 12 && lpr.legend === 12, `${lpr.callouts} / ${lpr.legend}`);
+check('landing page: iPhone steps show the ⋯, Share and Add icons', lpr.iosIcons >= 4, String(lpr.iosIcons));
 check('landing page: no errors', lpErr.length === 0, lpErr.join(' | '));
 check('service worker leaves /get/ to the network', /pathname\.includes\('\/get\/'\)/.test(sw));
 
