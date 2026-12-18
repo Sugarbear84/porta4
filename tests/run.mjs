@@ -253,7 +253,7 @@ const lpr = await lp.evaluate(() => ({
   panels: [...document.querySelectorAll('[data-panel]')].filter(x => !x.hidden).length,
   overflow: document.documentElement.scrollWidth - innerWidth,
   imgs: [...document.images].every(i => i.complete && i.naturalWidth > 0),
-  latest: document.querySelector('#new .ver')?.dataset.ver,
+  latest: document.querySelector('#new .ver')?.dataset.ver, releases: document.querySelectorAll('#new .ver').length,
   iosIcons: document.querySelectorAll('[data-panel="phone"] .ico').length,
   callouts: document.querySelectorAll('#controls .co').length, legend: document.querySelectorAll('#controls .legend li').length,
 }));
@@ -264,6 +264,7 @@ check('landing page: images load, nothing wider than a phone', lpr.imgs && lpr.o
 check('landing page: What’s New lists the current version first', lpr.latest === vApp, `${lpr.latest} / ${vApp}`);
 check('landing page: every control callout has a matching entry', lpr.callouts === 12 && lpr.legend === 12, `${lpr.callouts} / ${lpr.legend}`);
 check('landing page: iPhone steps show the ⋯, Share and Add icons', lpr.iosIcons >= 4, String(lpr.iosIcons));
+check('landing page: What’s New shows only the two latest releases', lpr.releases === 2, String(lpr.releases));
 check('landing page: no errors', lpErr.length === 0, lpErr.join(' | '));
 check('service worker leaves /get/ to the network', /pathname\.includes\('\/get\/'\)/.test(sw));
 
